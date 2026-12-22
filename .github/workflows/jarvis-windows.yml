@@ -96,13 +96,18 @@ jobs:
         if: ${{ !cancelled() }}
         shell: python
         run: |
-          import os, pathlib
+          import os, pathlib, re
           temp = pathlib.Path(os.environ["RUNNER_TEMP"])
           root = pathlib.Path(os.environ["GITHUB_WORKSPACE"]) / "jarvis"
+          def clean(text):  # drop terminal codes and download progress bars
+              text = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]|\[\?25[hl]|\[K|\[A|\[1G", "", text)
+              lines = [l for l in re.split(r"[\r\n]+", text)
+                       if l.strip() and not re.match(r"\s*(pulling|verifying|writing|[\d.]+ de )", l)]
+              return "\n".join(lines)
           def emit(title, path, chunks, size=3600):
               if not path.is_file():
                   return
-              text = path.read_text(encoding="utf-8", errors="replace")[-chunks * size:]
+              text = clean(path.read_text(encoding="utf-8", errors="replace"))[-chunks * size:]
               for n, start in enumerate(range(0, len(text), size)):
                   piece = text[start:start + size].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
                   print(f"::notice title={title}-{n:02d}::{piece}")

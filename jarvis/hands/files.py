@@ -374,6 +374,7 @@ def _read_file(args: dict, ctx: ToolContext) -> ToolResult:
             content = raw.decode("utf-8-sig")
         except UnicodeDecodeError:
             content = raw.decode("cp1252", "replace")
+    content = content.replace("\r\n", "\n").replace("\r", "\n")
     if len(content) > _MAX_CONTENT or size > len(raw):
         content = content[:_MAX_CONTENT] + "\n[…arquivo cortado…]"
     return ToolResult(True, f"Li '{path}' ({_size_text(size)}).", {"text": content or "(vazio)"}, untrusted=True)

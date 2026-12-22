@@ -257,8 +257,33 @@ def real_app_window() -> None:
             return
         time.sleep(25)  # model preload and voice loading
         check("ui_focus", desktop.windows.focus(window.handle))
-        desktop.keyboard.type_text("quanto de bateria?\n")
-        for _ in range(360):
+        log_file = config.logs_dir / "jarvis.log"
+        phrase = "como está a memória do computador?"
+
+        def received(seconds: float) -> bool:
+            deadline = time.monotonic() + seconds
+            while time.monotonic() < deadline:
+                if f"Request: {phrase}" in log_file.read_text(encoding="utf-8", errors="replace"):
+                    return True
+                time.sleep(0.5)
+            return False
+
+        save_small(OUT / "ui.jpg")
+        desktop.keyboard.type_text(phrase + "\n")
+        typed = received(10)
+        check("ui_typing_without_click", typed)
+        if not typed:
+            import ctypes
+            from ctypes import wintypes
+
+            rect = wintypes.RECT()
+            ctypes.windll.user32.GetWindowRect(window.handle, ctypes.byref(rect))
+            scale = ctypes.windll.user32.GetDpiForWindow(window.handle) / 96
+            desktop.keyboard.click(int(rect.left + (rect.right - rect.left) * 0.35), int(rect.bottom - 80 * scale))
+            time.sleep(0.5)
+            desktop.keyboard.type_text(phrase + "\n")
+            check("ui_typing_after_click", received(10))
+        for _ in range(720):
             time.sleep(0.5)
             if len(memory.history_messages(1000)) > before:
                 break

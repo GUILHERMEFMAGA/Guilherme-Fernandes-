@@ -59,6 +59,22 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: .venv\Scripts\python.exe tests\e2e_windows.py "$env:RUNNER_TEMP\e2e"
 
+      - name: Experimentos (temporário)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: .venv\Scripts\python.exe tests\ci_experiments.py "$env:RUNNER_TEMP\exp"
+
+      - name: Resultado dos experimentos
+        if: ${{ !cancelled() }}
+        shell: python
+        run: |
+          import os, pathlib
+          path = pathlib.Path(os.environ["RUNNER_TEMP"]) / "exp" / "report.txt"
+          if path.is_file():
+              text = path.read_text(encoding="utf-8", errors="replace")[-32000:]
+              for n, start in enumerate(range(0, len(text), 3600)):
+                  piece = text[start:start + 3600].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+                  print(f"::notice title=exp-{n:02d}::{piece}")
+
       # As anotações abaixo devolvem o relatório e as capturas de tela pela API do GitHub.
       - name: Relatório
         if: ${{ !cancelled() }}

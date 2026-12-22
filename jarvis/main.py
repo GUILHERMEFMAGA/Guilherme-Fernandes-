@@ -221,7 +221,8 @@ class VoiceController:
                                  else "Voz pronta. Aperte F8 para falar."})
         except Exception as exc:
             log.exception("Voice input unavailable")
-            self.post("notice", {"text": f"Microfone indisponível: {exc}. O texto continua funcionando."})
+            reason = "nenhum microfone encontrado" if "querying device" in str(exc).lower() else str(exc)
+            self.post("notice", {"text": f"Voz indisponível: {reason}. O texto continua funcionando."})
         finally:
             self.post("loading", {"value": False})
 

@@ -43,6 +43,15 @@ class FakeWidget:
         else:
             self.value += args[1]
 
+    def winfo_fpixels(self, distance):
+        return 144.0  # 150% scaling
+
+    def winfo_screenwidth(self):
+        return 1920
+
+    def winfo_screenheight(self):
+        return 1080
+
     def get(self):
         return self.selected if self.real is ctk.CTkSwitch else self.value
 
@@ -177,6 +186,23 @@ def test_animation_and_close(app):
     app._animate()
     app.close()
     assert closed == [1] and any(name == "destroy" for name, _, _ in app.root.calls)
+
+
+@pytest.mark.parametrize("screen,scaling", [((1366, 768), 1.0), ((1920, 1080), 1.5), ((1280, 720), 1.0),
+                                             ((1024, 768), 1.0), ((3840, 2160), 2.0)])
+def test_window_fits_above_the_taskbar(screen, scaling):
+    width, height, geometry = ui_app.window_geometry(*screen, scaling)
+    x, y = (int(v) for v in geometry.split("+")[1:])
+    title_bar, taskbar = 32 * scaling, 48 * scaling
+    assert x + width * scaling <= screen[0] and y + title_bar + height * scaling <= screen[1] - taskbar
+    assert height >= 460
+
+
+def test_focus_returns_to_the_text_box(app):
+    app.entry.calls.clear()
+    app._focus_entry_on_window_focus(SimpleNamespace(widget=app.entry))
+    app._focus_entry_on_window_focus(SimpleNamespace(widget=app.root))
+    assert [name for name, _, _ in app.entry.calls] == ["focus_set"]
 
 
 def _allowed_options(real_class) -> set:

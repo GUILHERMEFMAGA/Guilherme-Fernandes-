@@ -47,9 +47,12 @@ class Win32System:
             except OSError:
                 pass  # the thread already has COM initialised, which is enough
             self._local.com_ready = True
-        speakers = AudioUtilities.GetSpeakers()
+        try:
+            speakers = AudioUtilities.GetSpeakers()
+        except Exception as exc:  # COMError "Element not found" without an output device
+            raise ToolError("Nenhum dispositivo de saída de som encontrado.") from exc
         if speakers is None:
-            raise ToolError("Nenhum dispositivo de som encontrado.")
+            raise ToolError("Nenhum dispositivo de saída de som encontrado.")
         return speakers.EndpointVolume
 
     def get_volume(self) -> tuple[int, bool]:

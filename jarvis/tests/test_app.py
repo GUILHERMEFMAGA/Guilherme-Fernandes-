@@ -145,5 +145,5 @@ def test_voice_controller_without_models(env):
     controller.talk()
     controller.close()
     texts = " ".join(p.get("text", "") for _, p in posted)
-    assert "Rode o setup.bat" in texts and "Microfone indisponível" in texts
+    assert "Rode o setup.bat" in texts and "Voz indisponível" in texts
     assert env.assistant.speaker is None

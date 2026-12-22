@@ -78,6 +78,7 @@ class Assistant:
         """Run one request to completion on the current thread."""
         token = CancelToken()
         self._token = token
+        log.info("Request: %s", text)
         self.emit("user", text=text)
         self._set_state("thinking")
         try:

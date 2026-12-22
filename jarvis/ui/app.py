@@ -21,6 +21,8 @@ DANGER = "#FF4D5A"
 OK = "#36E29A"
 WARN = "#FFC247"
 
+WIDTH, HEIGHT = 780, 660
+
 _STATUS = {
     "confirming": ("AGUARDANDO CONFIRMAÇÃO", WARN),
     "listening": ("OUVINDO", OK),
@@ -46,6 +48,20 @@ def status_of(assistant_state: str, listen_state: str, speaking: bool, loading: 
     return "loading" if loading else "idle"
 
 
+def window_geometry(screen_width: int, screen_height: int, scaling: float) -> tuple[int, int, str]:
+    """Size that fits above the taskbar (small laptops, 150% scaling) and a centred position.
+
+    CustomTkinter multiplies the size by the DPI scaling, but not the position.
+    """
+    if screen_width < 400 or screen_height < 300:  # unknown screen
+        return WIDTH, HEIGHT, f"{WIDTH}x{HEIGHT}"
+    width = int(min(WIDTH, screen_width / scaling - 24))
+    height = int(min(HEIGHT, screen_height / scaling - 96))  # taskbar and title bar
+    x = max(0, int((screen_width - width * scaling) / 2))
+    y = max(0, int((screen_height - (height + 80) * scaling) / 2))
+    return width, height, f"{width}x{height}+{x}+{y}"
+
+
 class JarvisApp:
     """Widgets only; the assistant and voice objects are passed in."""
 
@@ -68,8 +84,11 @@ class JarvisApp:
         ctk.set_default_color_theme("dark-blue")
         self.root = ctk.CTk()
         self.root.title("JARVIS")
-        self.root.geometry("780x660")
-        self.root.minsize(600, 500)
+        scaling = max(1.0, self.root.winfo_fpixels("1i") / 96)
+        width, height, geometry = window_geometry(self.root.winfo_screenwidth(), self.root.winfo_screenheight(),
+                                                  scaling)
+        self.root.geometry(geometry)
+        self.root.minsize(min(600, width), min(460, height))
         self.root.configure(fg_color=BACKGROUND)
         self.root.grid_columnconfigure(0, weight=1)
         self.root.grid_rowconfigure(1, weight=1)
@@ -268,8 +287,14 @@ class JarvisApp:
         self.root.after(80, self._animate)
 
     # ----------------------------------------------------------------- lifecycle
+    def _focus_entry_on_window_focus(self, event: Any) -> None:
+        if event.widget is self.root:  # the window itself got focus, not one of its widgets
+            self.entry.focus_set()
+
     def run(self) -> None:
-        self.entry.focus_set()
+        self.root.bind("<FocusIn>", self._focus_entry_on_window_focus, add="+")
+        # CustomTkinter hides and re-shows the window to paint the dark title bar, losing focus.
+        self.root.after(300, self.entry.focus_force)
         self.root.mainloop()
 
     def close(self) -> None:

@@ -204,6 +204,11 @@ class Brain:
                 messages.append({"role": "user", "content": "[sistema] A chamada de ferramenta anterior "
                                  "estava mal formatada. Chame a ferramenta de novo com JSON válido."})
                 continue
+            metrics = response.metrics
+            if metrics:
+                log.info("Model: prompt %s tokens in %.1fs, reply %s tokens in %.1fs",
+                         metrics.get("prompt_eval_count", "?"), metrics.get("prompt_eval_duration", 0) / 1e9,
+                         metrics.get("eval_count", "?"), metrics.get("eval_duration", 0) / 1e9)
 
             if not response.tool_calls:
                 content = clean_reply(response.content)

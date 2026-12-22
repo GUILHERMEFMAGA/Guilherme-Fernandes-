@@ -49,7 +49,8 @@ class Handler(BaseHTTPRequestHandler):
             chunks = [
                 {"message": {"role": "assistant", "content": "", "tool_calls": [
                     {"function": {"name": "set_volume", "arguments": {"level": 30}}}]}, "done": False},
-                {"message": {"role": "assistant", "content": ""}, "done": True},
+                {"message": {"role": "assistant", "content": ""}, "done": True, "prompt_eval_count": 3000,
+                 "eval_count": 20},
             ]
         elif mode == "text":
             chunks = [{"message": {"content": "Ol"}, "done": False}, {"message": {"content": "á"}, "done": True}]
@@ -82,6 +83,7 @@ def client(server, **options):
 def test_tool_call_from_an_early_chunk(server):
     response = client(server).chat([{"role": "user", "content": "x"}], tools=[{"type": "function"}])
     assert [(c.name, c.arguments) for c in response.tool_calls] == [("set_volume", {"level": 30})]
+    assert response.metrics == {"prompt_eval_count": 3000, "eval_count": 20}
     sent = server.requests[0]
     assert sent["think"] is False and sent["stream"] is True and sent["tools"]
     assert sent["options"]["num_ctx"] == 8192 and "format" not in sent

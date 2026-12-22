@@ -22,6 +22,8 @@ from core.cancel import CancelToken
 log = logging.getLogger(__name__)
 
 _LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1", "0.0.0.0"}
+_METRICS = ("prompt_eval_count", "prompt_eval_duration", "eval_count", "eval_duration", "load_duration",
+            "total_duration")
 
 
 class LLMError(Exception):
@@ -43,6 +45,7 @@ class LLMResponse:
     content: str = ""
     thinking: str = ""
     tool_calls: list[ToolCall] = field(default_factory=list)
+    metrics: dict = field(default_factory=dict)  # token counts and durations (ns) from Ollama
 
 
 def find_ollama() -> str | None:
@@ -233,6 +236,8 @@ class OllamaClient:
                 for call in message.get("tool_calls") or []:
                     function = call.get("function") or {}
                     response.tool_calls.append(ToolCall(function.get("name") or "", function.get("arguments")))
+                if value.get("done"):
+                    response.metrics = {key: value[key] for key in _METRICS if key in value}
         finally:
             unsubscribe()
 

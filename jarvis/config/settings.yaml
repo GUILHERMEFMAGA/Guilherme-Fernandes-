@@ -1,0 +1,46 @@
+# Configuração do JARVIS.
+# Altere com o JARVIS fechado. Se apagar uma linha, o valor padrão é usado.
+
+llm:
+  # "auto" escolhe pela memória RAM: menos de 16 GB usa model_low_ram,
+  # 16 GB ou mais usa model_high_ram. Você também pode escrever um nome fixo,
+  # por exemplo: "qwen3.5:4b"
+  model: auto
+  model_low_ram: qwen3.5:4b
+  model_high_ram: qwen3.5:9b
+  host: http://127.0.0.1:11434
+  # Tamanho da memória de curto prazo do modelo. Valores maiores usam mais RAM.
+  num_ctx: 8192
+  temperature: 0.2
+  # true = o modelo "pensa" antes de responder (bem mais lento na CPU).
+  think: false
+  keep_alive: 30m
+  timeout_seconds: 300
+
+agent:
+  max_steps: 8        # máximo de passos por pedido (de 1 a 8)
+  history_turns: 4    # quantos pedidos anteriores o JARVIS lembra
+
+voice:
+  enabled: true          # false desliga microfone e fala
+  speak_replies: true    # false mantém o microfone, mas sem falar as respostas
+  stt_model: small       # reconhecimento de voz (faster-whisper)
+  wake_model: tiny       # modelo leve que só espera a palavra "Jarvis"
+  language: pt
+  tts_voice: pt_BR-faber-medium
+  wake_enabled: true     # false: só o F8 ou o botão do microfone ativam
+  wake_word: jarvis
+  listen_seconds_after_wake: 6
+  silence_seconds: 0.8   # pausa que encerra a frase
+  max_utterance_seconds: 15
+  # Aumente se ruídos ativam o reconhecimento; diminua se o microfone é fraco.
+  min_rms: 250
+  input_device: null     # null = microfone padrão do Windows
+  output_device: null    # null = alto-falante padrão do Windows
+
+safety:
+  confirm_timeout_seconds: 60   # sem resposta nesse tempo = "não"
+
+files:
+  default_new_folder: Desktop   # onde criar arquivos sem pasta informada
+  search_depth: 4               # quantos níveis de subpastas procurar

@@ -153,7 +153,7 @@ def _system_info(args: dict, ctx: ToolContext) -> ToolResult:
     ram_percent = round(100 * stats["ram_used"] / stats["ram_total"]) if stats["ram_total"] else 0
     message = (f"Bateria: {battery_text}. Processador: {round(stats['cpu'])}%. "
                f"Memória: {_gb(stats['ram_used'])} de {_gb(stats['ram_total'])} em uso ({ram_percent}%). "
-               f"Disco {stats['disk_name']}: {_gb(stats['disk_free'])} livres. "
+               f"Disco {stats['disk_name'].rstrip(':') or '/'}: {_gb(stats['disk_free'])} livres. "
                f"{describe_now(datetime.now())}.")
     return ToolResult(True, message)
 

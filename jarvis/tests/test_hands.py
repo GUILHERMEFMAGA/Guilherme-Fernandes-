@@ -234,7 +234,7 @@ def test_system_info(env):
     env.system.battery = (35, False, 5400)
     message = run(env, "get_system_info").message
     assert "35%, usando bateria" in message and "1 hora e 30 minutos" in message
-    assert "5,0 GB de 8,0 GB" in message
+    assert "5,0 GB de 8,0 GB" in message and "Disco C: 100,0 GB livres" in message
     env.system.battery = None
     assert "não informa bateria" in run(env, "get_system_info").message
 

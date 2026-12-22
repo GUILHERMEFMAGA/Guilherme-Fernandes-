@@ -1,6 +1,9 @@
 """The agent loop, including the three acceptance scenarios from the request."""
 from __future__ import annotations
 
+import pytest
+
+from core.brain import claims_action, mentions_reading
 from core.llm import LLMError, LLMResponse, ToolCall, ToolParseError
 from tests.conftest import call, calls, say
 
@@ -190,6 +193,15 @@ def test_history_keeps_context_but_not_untrusted_text(env):
     assert any(m["role"] == "user" and "lê a nota" in m["content"] for m in history)
     assert not any("segredo do arquivo" in m.get("content", "") for m in history)
     assert history[0]["role"] == "system"
+
+
+@pytest.mark.parametrize("reply,claim", [
+    ("Abri o Chrome. Mais alguma coisa?", True), ("Pronto, ficou salvo!", True),
+    ("Quer que eu abra o Chrome?", False), ("Posso abrir programas e apagar arquivos.", False),
+    ("Não abri nada ainda.", False), ("Quer que eu deixe o volume em 50%?", False),
+])
+def test_claim_detection(reply, claim):
+    assert (claims_action(reply) or mentions_reading(reply)) is claim
 
 
 def test_reply_markdown_and_thinking_are_removed(env):

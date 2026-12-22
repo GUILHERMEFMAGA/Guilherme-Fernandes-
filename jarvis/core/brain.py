@@ -75,9 +75,15 @@ class TurnResult:
     error: bool = False
 
 
+def _statements(reply: str) -> str:
+    """The reply without its questions ("Quer que eu aumente o volume para 50%?" claims nothing)."""
+    sentences = re.split(r"(?<=[.!?…])\s+", reply.strip())
+    return fold(" ".join(sentence for sentence in sentences if not sentence.rstrip().endswith("?")))
+
+
 def claims_action(reply: str) -> bool:
     """Does the reply say something was done? (negations such as "não abri" are ignored)"""
-    text = fold(reply)
+    text = _statements(reply)
     for match in _CLAIM.finditer(text):
         before = text[max(0, match.start() - 16):match.start()]
         if not re.search(r"\b(nao|nem|nunca)\s+(\w+\s+)?$", before):
@@ -87,7 +93,7 @@ def claims_action(reply: str) -> bool:
 
 def mentions_reading(reply: str) -> bool:
     """A percentage about battery/CPU/RAM/volume, which only a tool can know."""
-    return bool(_READING.search(fold(reply)))
+    return bool(_READING.search(_statements(reply)))
 
 
 def clean_reply(text: str) -> str:

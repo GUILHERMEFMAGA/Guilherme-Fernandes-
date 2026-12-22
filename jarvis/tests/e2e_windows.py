@@ -176,6 +176,74 @@ def open_notepad_and_type() -> None:
         save_small(OUT / "notepad.jpg")
 
 
+def remaining_tools() -> None:
+    """Tools the model did not use above, called directly on real windows."""
+    from core.cancel import CancelToken
+
+    assistant, desktop = state["assistant"], state["desktop"]
+    registry = assistant.brain.registry
+
+    def tool(name, approve=False, **args):
+        answers.clear()
+        answers.append(approve)
+        clean, error = registry.check(name, args)
+        if error:
+            note(f"  {name}: {error}")
+            return None
+        result = registry.execute(name, clean, assistant.brain.context_factory(CancelToken()))
+        note(f"  {name}({args}) -> {result.ok} {result.message[:200]}")
+        return result
+
+    def ok(name, result):
+        check(name, result is not None and result.ok, "" if result is None else result.message[:150])
+
+    def notepads():
+        return [w for w in desktop.windows.list_windows() if w.process_name.lower() == "notepad.exe"]
+
+    ok("press_keys", tool("press_keys", keys="ctrl+a", window="notepad"))
+    sample = "JARVIS ação: çãõ é à €"
+    ok("type_unicode", tool("type_text", text=sample, window="notepad"))
+    text = _editor_text(notepads()[0].handle) if notepads() else ""
+    check("unicode_replaced_selection", text.strip() == sample, repr(text[:80]))
+    ok("click_menu_by_name", tool("click", text="Format", window="notepad"))
+    time.sleep(0.5)
+    tool("press_keys", keys="esc", window="notepad")
+    for action in ("minimize", "restore", "maximize", "restore"):
+        ok(f"window_{action}", tool("manage_window", action=action, title="notepad"))
+    result = tool("close_app", approve=True, name="bloco de notas")
+    check("close_detects_save_prompt", result is not None and not result.ok
+          and "continuam abertas" in result.message, "" if result is None else result.message)
+    time.sleep(0.5)
+    tool("press_keys", keys="alt+n")  # "Don't Save" in the classic Notepad prompt
+    time.sleep(1.5)
+    check("notepad_closed_without_saving", not notepads(), str([w.title for w in notepads()]))
+
+    note_path = Path(state["paths"].known_folders["documents"]) / "jarvis_abrir_e2e.txt"
+    note_path.write_text("abrir", encoding="utf-8")
+    ok("open_file", tool("open_file", path="jarvis_abrir_e2e.txt"))
+    check("opened_in_notepad", any("jarvis_abrir" in w.title for w in notepads()), str([w.title for w in notepads()]))
+    ok("rename_file", tool("rename_file", path=str(note_path), new_name="jarvis_renomeado_e2e"))
+    renamed = note_path.with_name("jarvis_renomeado_e2e.txt")
+    ok("move_file", tool("move_file", source=str(renamed), destination="Imagens"))
+    moved = Path(state["paths"].known_folders["pictures"]) / "jarvis_renomeado_e2e.txt"
+    check("file_renamed_and_moved", moved.exists() and not renamed.exists())
+    result = tool("search_files", query="jarvis_renomeado")
+    check("search_files", result is not None and result.data and "jarvis_renomeado" in result.data["text"])
+    moved.unlink(missing_ok=True)
+
+    ok("open_site", tool("open_site", url="example.com"))
+    result = tool("web_search", query="capital do Brasil")
+    check("web_search", result is not None and result.ok, "resultados lidos" if result and result.untrusted
+          else "abriu no navegador (fallback)")
+    if result and result.data:
+        note("  " + result.data["text"][:400])
+
+    events.clear()
+    ok("set_timer", tool("set_timer", seconds=3, label="e2e"))
+    time.sleep(4.5)
+    check("timer_announced", any(kind == "reply" and "e2e" in p["text"] for kind, p in events))
+
+
 def delete_test_file() -> None:
     desktop_folder = Path(state["paths"].known_folders["desktop"])
     target = desktop_folder / TEST_FILE
@@ -207,7 +275,7 @@ def more_requests() -> None:
 def voice_round_trip() -> None:
     import numpy as np
 
-    from voice.listen import FRAME, Listener, WhisperTranscriber
+    from voice.listen import FRAME, Listener, WhisperTranscriber, wake_prompt
     from voice.speak import load_piper_voice
     from voice.wakeword import split_wake_word
 
@@ -226,9 +294,10 @@ def voice_round_trip() -> None:
     wake = WhisperTranscriber(ascii_safe_path(config.models_dir / f"whisper-{config.voice.wake_model}"), "pt")
     for phrase in ("Jarvis, abre o bloco de notas.", "Jarvis, quanto de bateria?", "Sim."):
         audio = synthesize(phrase)
-        for label, model in (("tiny", wake), ("small", stt)):
+        for label, model, options in (("wake", wake, {"prompt": wake_prompt("jarvis"), "beam_size": 1}),
+                                      ("command", stt, {"hotwords": "Jarvis"})):
             started = time.monotonic()
-            heard = model.transcribe(audio, hotwords="Jarvis")
+            heard = model.transcribe(audio, **options)
             note(f"  {label} ouviu {phrase!r} -> {heard!r} {split_wake_word(heard)} ({time.monotonic() - started:.1f}s)")
     commands: list[str] = []
     listener = Listener(config.voice, command_stt=stt, wake_stt=wake, on_command=commands.append)
@@ -300,7 +369,8 @@ def cleanup() -> None:
     for name in ("lista_e2e.txt", TEST_FILE):
         path = Path(state["paths"].known_folders["desktop"]) / name
         path.unlink(missing_ok=True)
-    subprocess.run(["taskkill", "/IM", "notepad.exe", "/F"], capture_output=True, check=False)
+    for image in ("notepad.exe", "msedge.exe"):
+        subprocess.run(["taskkill", "/IM", image, "/F"], capture_output=True, check=False)
 
 
 def run() -> int:
@@ -309,7 +379,7 @@ def run() -> int:
     main.set_dpi_awareness()
     initialize_com()
     for step in (environment, windows_backend, direct_tools, battery_question, open_notepad_and_type,
-                 delete_test_file, more_requests, voice_round_trip, real_app_window, cleanup):
+                 remaining_tools, delete_test_file, more_requests, voice_round_trip, real_app_window, cleanup):
         section(step)
     failed = [name for name, ok in results.items() if not ok]
     note(f"RESULT: {len(results) - len(failed)}/{len(results)} passed; failed: {failed}")

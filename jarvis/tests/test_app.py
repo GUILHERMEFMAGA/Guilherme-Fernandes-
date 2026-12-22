@@ -64,6 +64,7 @@ def test_stop_word_cancels_and_clears_the_queue(env):
     env.assistant.submit("demora")
     wait_for(lambda: env.assistant.state == "thinking")
     env.assistant.submit("segundo pedido")
+    assert ("notice", {"text": "Na fila: segundo pedido"}) in env.events
     env.assistant.submit("para")
     wait_for(lambda: env.assistant.state == "idle")
     assert replies(env) == ["Parei tudo."] and not env.assistant.busy

@@ -122,6 +122,24 @@ def test_answers_to_confirmations_need_no_wake_word():
     listener.confirm_pending = lambda: True
     listener.process_utterance(tone(1))
     assert heard == ["Sim."]
+    assert "Sim" in listener.command_stt.calls[0]["prompt"]
+
+
+@pytest.mark.parametrize("seconds,text,taken", [
+    (1.5, "Sim.", True), (1.5, "Pode sim.", True), (6, "Sim.", False),
+    (2, "sim, mas depois a gente vê", False), (6, "Não, deixa.", True),
+])
+def test_yes_must_be_a_short_answer(seconds, text, taken):
+    listener, heard, _, _ = make_listener(command=[], wake=[text])
+    listener.confirm_pending = lambda: True
+    listener.process_utterance(tone(seconds))
+    assert heard == ([text] if taken else [])
+
+
+def test_the_better_model_must_confirm_the_wake_word():
+    listener, heard, _, _ = make_listener(command=["Já vi esse filme."], wake=["Jarvis e filme."])
+    listener.process_utterance(tone(1))
+    assert heard == [] and "Jarvis" in listener.wake_stt.calls[0]["prompt"]
 
 
 def test_muted_audio_is_dropped():

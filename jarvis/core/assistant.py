@@ -114,6 +114,8 @@ class Assistant:
         if is_stop_command(text):
             self.stop()
             return
+        if self.busy:
+            self.emit("notice", text=f"Na fila: {text}")
         self._queue.put(text)
 
     def answer(self, approved: bool) -> bool:

@@ -203,8 +203,8 @@ class VoiceController:
                 raise RuntimeError("modelo de reconhecimento não encontrado (rode o setup.bat)")
             command_stt = WhisperTranscriber(ascii_safe_path(self.config.whisper_dir), voice.language)
             wake_dir = self.config.models_dir / f"whisper-{voice.wake_model}"
-            wake_stt = command_stt
-            if voice.wake_enabled and voice.wake_model != voice.stt_model and wake_dir.exists():
+            wake_stt = command_stt  # the faster model also hears the yes/no answers
+            if voice.wake_model != voice.stt_model and wake_dir.exists():
                 wake_stt = WhisperTranscriber(ascii_safe_path(wake_dir), voice.language)
             listener = Listener(
                 voice, command_stt=command_stt, wake_stt=wake_stt,

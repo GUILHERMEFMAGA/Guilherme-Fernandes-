@@ -10,7 +10,7 @@ from typing import Any, Callable
 
 import numpy as np
 
-from core.text import fold
+from core.text import fold, parse_yes_no, words
 from voice.wakeword import split_wake_word
 
 log = logging.getLogger(__name__)
@@ -19,6 +19,16 @@ SAMPLE_RATE = 16_000
 FRAME = 480  # 30 ms
 _HALLUCINATIONS = ("amara.org", "legendas pela comunidade", "legendado por", "obrigado por assistir",
                    "inscreva-se no canal", "ate o proximo video")
+# A short example sentence makes Whisper far better at hearing these words (measured on Windows CI).
+YES_NO_PROMPT = "Sim. Não. Pode. Cancela."
+# A spoken "yes" only counts as a short answer, not as a word inside a longer conversation.
+_MAX_YES_SECONDS = 3.0
+_MAX_YES_WORDS = 4
+
+
+def wake_prompt(wake_word: str) -> str:
+    name = wake_word.capitalize()
+    return f"{name}, abre o programa. {name}, que horas são?"
 
 
 class Segmenter:
@@ -82,11 +92,13 @@ class WhisperTranscriber:
         self.model = WhisperModel(model_path, device="cpu", compute_type="int8", cpu_threads=cpu_threads,
                                   local_files_only=True)
 
-    def transcribe(self, audio: np.ndarray, *, beam_size: int = 3, hotwords: str | None = None) -> str:
+    def transcribe(self, audio: np.ndarray, *, beam_size: int = 3, hotwords: str | None = None,
+                   prompt: str | None = None) -> str:
         samples = audio.astype(np.float32) / 32768.0
         segments, _ = self.model.transcribe(
             samples, language=self.language, beam_size=beam_size, vad_filter=True,
-            condition_on_previous_text=False, without_timestamps=True, hotwords=hotwords)
+            condition_on_previous_text=False, without_timestamps=True, hotwords=hotwords,
+            initial_prompt=prompt)
         texts = []
         for segment in segments:
             if segment.no_speech_prob > 0.6 and segment.avg_logprob < -0.7:
@@ -234,9 +246,7 @@ class Listener:
         self._speech_was_armed = False
         wake = self.config.wake_word
         if self.confirm_pending():
-            text = self.command_stt.transcribe(audio, beam_size=3, hotwords="sim, não")
-            if text:
-                self.on_command(text)
+            self._answer(audio)
             return
         if armed:
             self._armed_until = 0.0
@@ -250,18 +260,31 @@ class Listener:
             return
         if not self.config.wake_enabled:
             return
-        heard = self.wake_stt.transcribe(audio, beam_size=1, hotwords="Jarvis")
+        heard = self.wake_stt.transcribe(audio, beam_size=1, prompt=wake_prompt(wake))
         found, command = split_wake_word(heard, wake)
         if not found:
             return
-        if self.wake_stt is not self.command_stt:  # transcribe again with the better model
+        if self.wake_stt is not self.command_stt:  # the better model must hear the name too
             self.on_state("transcribing")
-            text = self.command_stt.transcribe(audio, hotwords="Jarvis")
-            refound, rest = split_wake_word(text, wake)
-            command = rest if refound else (text or command)
+            text = self.command_stt.transcribe(audio, hotwords=wake.capitalize())
             self.on_state("idle")
+            found, command = split_wake_word(text, wake)
+            if not found:
+                log.info("Wake word not confirmed: %r / %r", heard, text)
+                return
         if command:
             self.on_command(command)
         else:  # only "Jarvis": wait for the request
             self.on_wake()
             self.arm()
+
+    def _answer(self, audio: np.ndarray) -> None:
+        """A spoken answer to a pending confirmation."""
+        text = self.wake_stt.transcribe(audio, beam_size=3, prompt=YES_NO_PROMPT)
+        if not text:
+            return
+        if parse_yes_no(text) is True and (len(audio) > _MAX_YES_SECONDS * SAMPLE_RATE
+                                           or len(words(text)) > _MAX_YES_WORDS):
+            log.info("Not taking a yes from a longer sentence: %r", text)
+            return
+        self.on_command(text)

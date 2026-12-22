@@ -25,7 +25,7 @@ voice:
   enabled: true          # false desliga microfone e fala
   speak_replies: true    # false mantém o microfone, mas sem falar as respostas
   stt_model: small       # reconhecimento de voz (faster-whisper)
-  wake_model: tiny       # modelo leve que só espera a palavra "Jarvis"
+  wake_model: base       # modelo mais rápido: espera "Jarvis" e ouve "sim/não"
   language: pt
   tts_voice: pt_BR-faber-medium
   wake_enabled: true     # false: só o F8 ou o botão do microfone ativam

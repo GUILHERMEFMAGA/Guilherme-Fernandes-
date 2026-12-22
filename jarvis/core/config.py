@@ -45,7 +45,7 @@ class VoiceConfig:
     enabled: bool = True
     speak_replies: bool = True
     stt_model: str = "small"
-    wake_model: str = "tiny"  # small, fast model that only listens for the wake word
+    wake_model: str = "base"  # faster model that waits for the wake word and hears yes/no
     language: str = "pt"
     tts_voice: str = "pt_BR-faber-medium"
     wake_enabled: bool = True

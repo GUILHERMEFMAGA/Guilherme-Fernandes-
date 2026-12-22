@@ -28,8 +28,8 @@ def truncate(text: str, limit: int) -> str:
     return text[: max(0, limit - 1)] + "…"
 
 
-_YES = {"sim", "s", "confirmo", "confirmar", "confirma", "confirmado", "pode", "claro", "ok", "okay",
-        "isso", "autorizo", "positivo", "manda"}
+_YES = {"sim", "s", "confirmo", "confirmar", "confirma", "confirmado", "confirm", "pode", "claro", "ok",
+        "okay", "isso", "autorizo", "positivo", "manda"}
 _NO = {"nao", "n", "cancela", "cancelar", "cancelado", "para", "pare", "parar", "negativo", "deixa",
        "nunca", "jamais", "nega", "negado"}
 

@@ -7,6 +7,7 @@ import sqlite3
 import threading
 from datetime import datetime
 from pathlib import Path
+from typing import Callable
 
 log = logging.getLogger(__name__)
 
@@ -35,6 +36,7 @@ class Memory:
         if str(path) != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
+        self._skip_until = 0  # turns up to this id are no longer sent to the model
         self._db = sqlite3.connect(str(path), check_same_thread=False)
         with self._lock, self._db:
             self._db.executescript(_SCHEMA)
@@ -50,21 +52,33 @@ class Memory:
                 (self._now(), user_text, reply, json.dumps(messages, ensure_ascii=False)),
             )
 
-    def history_messages(self, max_turns: int) -> list[dict]:
-        """Chat messages of the most recent turns, oldest first."""
-        if max_turns <= 0:
+    def history_messages(self, keep_turns: int, fits: Callable[[list[dict]], bool] | None = None) -> list[dict]:
+        """Chat messages of the recent turns, oldest first.
+
+        The window grows up to twice ``keep_turns`` and is then cut back to ``keep_turns`` at once:
+        Ollama's prompt cache only helps while the history changes at the end.
+        """
+        if keep_turns <= 0:
             return []
         with self._lock:
             rows = self._db.execute(
-                "SELECT messages FROM turns ORDER BY id DESC LIMIT ?", (max_turns,)
-            ).fetchall()
-        messages: list[dict] = []
-        for (blob,) in reversed(rows):
+                "SELECT id, messages FROM turns WHERE id > ? ORDER BY id DESC LIMIT ?",
+                (self._skip_until, 2 * keep_turns + 1),
+            ).fetchall()[::-1]
+        turns: list[tuple[int, list]] = []
+        for turn_id, blob in rows:
             try:
-                messages.extend(json.loads(blob))
+                turns.append((turn_id, json.loads(blob)))
             except ValueError:
                 log.warning("Skipping a corrupted history row")
-        return messages
+        if len(turns) > 2 * keep_turns:
+            self._skip_until = turns[-keep_turns - 1][0]
+            turns = turns[-keep_turns:]
+        while turns and fits and not fits([m for _, messages in turns for m in messages]):
+            half = (len(turns) + 1) // 2  # too big for the context: drop the older half
+            self._skip_until = turns[half - 1][0]
+            turns = turns[half:]
+        return [message for _, messages in turns for message in messages]
 
     def log_action(self, tool: str, args: dict, ok: bool, message: str, confirmation: str | None = None) -> None:
         safe_args = {key: (value[:200] + "…" if isinstance(value, str) and len(value) > 200 else value)
@@ -93,6 +107,7 @@ class Memory:
     def clear_history(self) -> None:
         with self._lock, self._db:
             self._db.execute("DELETE FROM turns")
+            self._skip_until = 0
 
     def close(self) -> None:
         with self._lock:

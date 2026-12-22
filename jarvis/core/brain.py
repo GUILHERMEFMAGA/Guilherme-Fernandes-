@@ -36,6 +36,14 @@ Exemplos:
 Nas ferramentas de arquivos você pode usar Desktop (Área de Trabalho), Documents (Documentos), Downloads, Pictures (Imagens), Music (Músicas) e Videos (Vídeos), ou só o nome do arquivo.
 """
 
+# A fixed first exchange. The warm-up request ends right after PRIMER[0], where Ollama keeps a cache
+# checkpoint, so old turns can later be dropped without reading the whole prompt again (measured on
+# qwen3.5:4b: 4 s instead of 29 s per request on a 4-core CPU).
+PRIMER = (
+    {"role": "user", "content": "Oi, JARVIS."},
+    {"role": "assistant", "content": "Olá! Como posso ajudar?"},
+)
+
 _CLAIM = re.compile(
     r"\b(abri|reabri|fechei|apaguei|exclui|deletei|removi|criei|escrevi|digitei|salvei|movi|renomeei|"
     r"aumentei|diminui|abaixei|baixei|ajustei|silenciei|tirei|capturei|bloqueei|enviei|cliquei|"
@@ -157,12 +165,16 @@ class Brain:
     def _build_messages(self, user_message: dict) -> list[dict]:
         system = {"role": "system", "content": SYSTEM_PROMPT}
         tools = self.registry.schemas()
-        turns = self.history_turns
-        while True:
-            history = self.memory.history_messages(turns)
-            if turns <= 0 or _estimate_tokens(system, tools, history, user_message) < self.num_ctx - 1000:
-                return [system, *history, user_message]
-            turns -= 1
+        budget = self.num_ctx - 1000  # leave room for this request's tool results and the reply
+        history = self.memory.history_messages(
+            self.history_turns,
+            fits=lambda messages: _estimate_tokens(system, tools, [*PRIMER, *messages], user_message) < budget)
+        return [system, *PRIMER, *history, user_message]
+
+    def warm_up(self, cancel: CancelToken | None = None) -> None:
+        """Make the model read the instructions and tools now, so the first request is much faster."""
+        messages = [{"role": "system", "content": SYSTEM_PROMPT}, PRIMER[0]]
+        self.llm.chat(messages, tools=self.registry.schemas(), cancel=cancel, num_predict=1)
 
     # --------------------------------------------------------------------------- loop
     def handle(self, user_text: str, cancel: CancelToken | None = None) -> TurnResult:
@@ -252,7 +264,7 @@ class Brain:
                 {"function": {"name": call.name, "arguments": call.arguments if isinstance(call.arguments, dict)
                               else {}}} for call in calls]}
             messages.append(echo)
-            record_echo = {"role": "assistant", "content": "", "tool_calls": []}
+            record_echo = {"role": "assistant", "content": response.content or "", "tool_calls": []}
             record_results: list[dict] = []
             denied = False
             for call in calls:

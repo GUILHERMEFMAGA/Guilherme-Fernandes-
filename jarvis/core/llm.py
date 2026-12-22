@@ -71,7 +71,7 @@ class OllamaClient:
         num_ctx: int = 8192,
         temperature: float = 0.2,
         think: bool = False,
-        keep_alive: str = "30m",
+        keep_alive: str = "2h",
         timeout: float = 300,
         num_predict: int = 768,
     ) -> None:
@@ -125,6 +125,11 @@ class OllamaClient:
         self._request_json("POST", "/api/chat", {"model": self.model, "messages": [], "stream": False,
                                                  "keep_alive": self.keep_alive,
                                                  "options": {"num_ctx": self.num_ctx}}, timeout=self.timeout)
+
+    def unload(self) -> None:
+        """Free the RAM used by the model."""
+        self._request_json("POST", "/api/generate", {"model": self.model, "keep_alive": 0, "stream": False},
+                           timeout=10)
 
     def ensure_server(self, ollama_exe: str | None = None, wait_seconds: float = 60) -> bool:
         """Start ``ollama serve`` (fixed arguments, never LLM input) if it is not running."""

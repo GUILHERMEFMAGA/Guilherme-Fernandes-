@@ -145,6 +145,15 @@ def test_events_from_other_threads_reach_the_history(app):
     assert "EXECUTANDO" in app.status_label.text
 
 
+def test_loading_until_voice_and_model_are_ready(app):
+    app.handle_event("loading", {"value": True, "source": "voice"})
+    app.handle_event("loading", {"value": True, "source": "model"})
+    app.handle_event("loading", {"value": False, "source": "voice"})
+    assert "CARREGANDO" in app.status_label.text
+    app.handle_event("loading", {"value": False, "source": "model"})
+    assert "PRONTO" in app.status_label.text
+
+
 def test_typing_and_buttons(app):
     app.entry.value = "  abre o chrome  "
     app._send()

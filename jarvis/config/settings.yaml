@@ -14,7 +14,7 @@ llm:
   temperature: 0.2
   # true = o modelo "pensa" antes de responder (bem mais lento na CPU).
   think: false
-  keep_alive: 30m
+  keep_alive: 2h          # tempo que o modelo fica na memória sem uso (é liberado ao fechar o JARVIS)
   timeout_seconds: 300
 
 agent:

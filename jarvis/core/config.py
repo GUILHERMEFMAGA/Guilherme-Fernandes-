@@ -30,7 +30,7 @@ class LLMConfig:
     num_ctx: int = 8192
     temperature: float = 0.2
     think: bool = False
-    keep_alive: str = "30m"
+    keep_alive: str = "2h"
     timeout_seconds: int = 300
 
 

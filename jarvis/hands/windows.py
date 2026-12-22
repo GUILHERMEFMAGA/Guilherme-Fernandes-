@@ -9,7 +9,6 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
-from core.safety import wrap_untrusted
 from core.text import fold, truncate, words
 from core.tools import Prepared, Tool, ToolContext, ToolError, ToolResult, schema
 
@@ -270,7 +269,8 @@ def _list_windows(args: dict, ctx: ToolContext) -> ToolResult:
         return ToolResult(True, "Nenhuma janela aberta.")
     lines = [f"- {truncate(w.title, 80)} ({w.process_name or '?'})" + (" [minimizada]" if w.minimized else "")
              for w in windows[:25]]
-    return ToolResult(True, f"{len(windows)} janela(s) aberta(s).", {"text": wrap_untrusted("\n".join(lines))})
+    # Titles come from web pages and documents, so they are untrusted like file contents.
+    return ToolResult(True, f"{len(windows)} janela(s) aberta(s).", {"text": "\n".join(lines)}, untrusted=True)
 
 
 def _prepare_manage(args: dict, ctx: ToolContext) -> Prepared:

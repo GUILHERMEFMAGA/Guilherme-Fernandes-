@@ -50,7 +50,20 @@ def test_memory_keeps_recent_turns(tmp_path):
     memory = Memory(tmp_path / "data" / "memory.db")
     for index in range(6):
         memory.add_turn(f"pedido {index}", "ok", [{"role": "user", "content": f"pedido {index}"}])
-    assert [m["content"] for m in memory.history_messages(2)] == ["pedido 4", "pedido 5"]
+    def sent():
+        return [m["content"] for m in memory.history_messages(2)]
+
+    def add(index):
+        memory.add_turn(f"pedido {index}", "ok", [{"role": "user", "content": f"pedido {index}"}])
+
+    assert sent() == ["pedido 4", "pedido 5"]  # more than twice the size: cut back at once
+    add(6)
+    add(7)
+    assert sent() == ["pedido 4", "pedido 5", "pedido 6", "pedido 7"]  # only grows at the end
+    add(8)
+    assert sent() == ["pedido 7", "pedido 8"]
+    assert memory.history_messages(4, fits=lambda messages: len(messages) < 2) == [
+        {"role": "user", "content": "pedido 8"}]  # too big: the older half goes
     memory.log_action("create_file", {"content": "x" * 1000}, True, "ok", "approved")
     assert len(memory.actions()[0]["args"]["content"]) == 201
     memory.clear_history()

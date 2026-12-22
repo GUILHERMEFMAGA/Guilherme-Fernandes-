@@ -112,6 +112,14 @@ def test_build_wires_everything(env, tmp_path):
     assert assistant.handle_text("oi").reply == "Olá!"
 
 
+def test_warm_up_reports_errors(env):
+    class Llm:
+        def preload(self):
+            raise main.LLMError("sem memória")
+
+    assert main.warm_up(Llm(), env.assistant) == "sem memória"
+
+
 def test_llm_problem_messages():
     class Offline:
         model = "qwen3.5:4b"

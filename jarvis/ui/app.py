@@ -76,7 +76,7 @@ class JarvisApp:
         self._assistant_state = "idle"
         self._listen_state = "idle"
         self._speaking = False
-        self._loading = False
+        self._loading: set[str] = set()
         self._phase = 0.0
         self._confirm_request: Any = None
 
@@ -223,7 +223,8 @@ class JarvisApp:
         elif kind == "speaking":
             self._speaking = payload["value"]
         elif kind == "loading":
-            self._loading = payload["value"]
+            source = payload.get("source", "")
+            (self._loading.add if payload["value"] else self._loading.discard)(source)
         elif kind == "user":
             self._append("user", f"Você: {payload['text']}")
         elif kind == "reply":
@@ -270,12 +271,12 @@ class JarvisApp:
     def _refresh_status(self) -> None:
         if self._confirm_request is not None and self._confirm_request.done:
             self._hide_confirmation()
-        state = status_of(self._assistant_state, self._listen_state, self._speaking, self._loading)
+        state = status_of(self._assistant_state, self._listen_state, self._speaking, bool(self._loading))
         text, color = _STATUS[state]
         self.status_label.configure(text=f"● {text}", text_color=color)
 
     def _animate(self) -> None:
-        state = status_of(self._assistant_state, self._listen_state, self._speaking, self._loading)
+        state = status_of(self._assistant_state, self._listen_state, self._speaking, bool(self._loading))
         color = ACCENT if state == "idle" else _STATUS[state][1]
         speed = 2 if state == "idle" else 12
         self._phase = (self._phase + speed) % 360

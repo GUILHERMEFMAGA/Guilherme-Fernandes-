@@ -139,7 +139,25 @@ def console_confirm(assistant):
     assistant.confirmer.handler = ask
 
 
+def warm_up(llm: OllamaClient, assistant) -> str | None:
+    """Load the model and let it read the instructions; returns an error message or ``None``."""
+    try:
+        llm.preload()
+        assistant.brain.warm_up()
+    except LLMError as exc:
+        return str(exc)
+    return None
+
+
+def unload_model(llm: OllamaClient) -> None:
+    try:
+        llm.unload()
+    except LLMError:
+        log.info("Could not unload the model", exc_info=True)
+
+
 def run_text(config: Config, assistant=None) -> int:
+    llm = None
     if assistant is None:
         llm = make_llm(config)
         problem = llm_problem(llm)
@@ -147,6 +165,10 @@ def run_text(config: Config, assistant=None) -> int:
             show_error(problem)
             return 1
         assistant = build(config, llm=llm, on_event=console_events, console_mode=True)
+        print(f"Carregando o modelo {llm.model} (na primeira vez pode levar um ou dois minutos)...")
+        error = warm_up(llm, assistant)
+        if error:
+            print(error)
     assistant.on_event = console_events
     console_confirm(assistant)
     from core.hotkeys import start_hotkeys
@@ -164,6 +186,8 @@ def run_text(config: Config, assistant=None) -> int:
         if text:
             assistant.handle_text(text)
     assistant.shutdown()
+    if llm:
+        unload_model(llm)
     return 0
 
 
@@ -194,7 +218,7 @@ class VoiceController:
         self.assistant.speaker = self.speaker
 
     def start_listener(self) -> None:
-        self.post("loading", {"value": True})
+        self.post("loading", {"value": True, "source": "voice"})
         try:
             from voice.listen import Listener, WhisperTranscriber
 
@@ -224,7 +248,7 @@ class VoiceController:
             reason = "nenhum microfone encontrado" if "querying device" in str(exc).lower() else str(exc)
             self.post("notice", {"text": f"Voz indisponível: {reason}. O texto continua funcionando."})
         finally:
-            self.post("loading", {"value": False})
+            self.post("loading", {"value": False, "source": "voice"})
 
     def talk(self) -> None:
         if self.listener is None:
@@ -272,6 +296,7 @@ def run_ui(config: Config) -> int:
         assistant.shutdown()
         if voice:
             voice.close()
+        unload_model(llm)
         assistant.brain.memory.close()
 
     app = JarvisApp(assistant, subtitle=f"assistente local e offline · {llm.model}",
@@ -295,11 +320,11 @@ def run_ui(config: Config) -> int:
         if problem:
             post("notice", {"text": problem})
             return
-        try:
-            llm.preload()
-            post("notice", {"text": f"Modelo {llm.model} pronto."})
-        except LLMError as exc:
-            post("notice", {"text": str(exc)})
+        post("loading", {"value": True, "source": "model"})
+        post("notice", {"text": f"Carregando o modelo {llm.model} (na primeira vez pode levar um ou dois minutos)…"})
+        error = warm_up(llm, assistant)
+        post("notice", {"text": error or "Modelo pronto."})
+        post("loading", {"value": False, "source": "model"})
 
     threading.Thread(target=prepare, daemon=True, name="llm-preload").start()
     if voice:

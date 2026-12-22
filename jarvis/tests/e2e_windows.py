@@ -140,7 +140,10 @@ def direct_tools() -> None:
 
 
 def battery_question() -> None:
-    make_assistant()
+    assistant = make_assistant()
+    started = time.monotonic()
+    assistant.brain.warm_up()
+    note(f"  aquecimento: {time.monotonic() - started:.1f}s")
     result = ask("quanto de bateria?")
     check("accept_battery", any(a.name == "get_system_info" and a.result.ok for a in result.actions))
 
@@ -183,15 +186,15 @@ def remaining_tools() -> None:
     assistant, desktop = state["assistant"], state["desktop"]
     registry = assistant.brain.registry
 
-    def tool(name, approve=False, **args):
+    def tool(tool_name, /, approve=False, **args):
         answers.clear()
         answers.append(approve)
-        clean, error = registry.check(name, args)
+        clean, error = registry.check(tool_name, args)
         if error:
-            note(f"  {name}: {error}")
+            note(f"  {tool_name}: {error}")
             return None
-        result = registry.execute(name, clean, assistant.brain.context_factory(CancelToken()))
-        note(f"  {name}({args}) -> {result.ok} {result.message[:200]}")
+        result = registry.execute(tool_name, clean, assistant.brain.context_factory(CancelToken()))
+        note(f"  {tool_name}({args}) -> {result.ok} {result.message[:200]}")
         return result
 
     def ok(name, result):
@@ -205,7 +208,7 @@ def remaining_tools() -> None:
     ok("type_unicode", tool("type_text", text=sample, window="notepad"))
     text = _editor_text(notepads()[0].handle) if notepads() else ""
     check("unicode_replaced_selection", text.strip() == sample, repr(text[:80]))
-    ok("click_menu_by_name", tool("click", text="Format", window="notepad"))
+    ok("click_menu_by_name", tool("click", text="Edit", window="notepad"))
     time.sleep(0.5)
     tool("press_keys", keys="esc", window="notepad")
     for action in ("minimize", "restore", "maximize", "restore"):

@@ -204,6 +204,14 @@ def test_claim_detection(reply, claim):
     assert (claims_action(reply) or mentions_reading(reply)) is claim
 
 
+def test_warm_up_reads_instructions_and_first_exchange(env):
+    env.llm.push(say(""), say("Oi."))
+    env.assistant.brain.warm_up()
+    env.ask("oi")
+    warm, first = env.llm.calls
+    assert first[: len(warm)] == warm  # the real request only appends to what was read
+
+
 def test_reply_markdown_and_thinking_are_removed(env):
     env.llm.push(say("<think>hmm</think>**Olá!** Posso `ajudar`."))
     assert env.ask("oi").reply == "Olá! Posso ajudar."

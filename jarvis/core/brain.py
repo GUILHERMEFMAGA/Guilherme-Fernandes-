@@ -4,7 +4,6 @@ from __future__ import annotations
 import json
 import logging
 import re
-import threading
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Callable
@@ -60,6 +59,10 @@ _STATE = re.compile(
 _READING = re.compile(
     r"(bateria|cpu|processador|ram|memoria|volume)\D{0,40}\d{1,3} ?%|"
     r"\d{1,3} ?%\D{0,30}(bateria|cpu|processador|ram|memoria|volume)"
+)
+_RECALL = re.compile(
+    r"\b(voce|vc)\b.{0,40}\b(abriu|fechou|apagou|excluiu|criou|salvou|moveu|renomeou|fez|escreveu|"
+    r"digitou|enviou|aumentou|diminuiu|abaixou|mudou|pesquisou|tirou|bloqueou)\b"
 )
 _FAILURE_WORDS = re.compile(r"\b(nao|erro|falhou|falha|sem|impossivel|bloqueado|bloqueada|recusou)\b")
 
@@ -151,7 +154,6 @@ class Brain:
         self.num_ctx = num_ctx
         self.on_event = on_event or (lambda kind, payload: None)
         self.clock = clock
-        self._warming = threading.Lock()
         self._leak = re.compile(
             r"<tool_call>|<function=|</function>|\{\s*\"name\"\s*:\s*\"\w+\"\s*,\s*\"(arguments|parameters)\""
             r"|\b(" + "|".join(map(re.escape, registry.names())) + r")\s*\("
@@ -175,18 +177,12 @@ class Brain:
 
     def warm_up(self, cancel: CancelToken | None = None) -> None:
         """Make the model read instructions, tools and history now, so the first request is much faster."""
-        with self._warming:
-            tools = self.registry.schemas()
-            base = [{"role": "system", "content": SYSTEM_PROMPT}, PRIMER[0]]
-            self.llm.chat(base, tools=tools, cancel=cancel, num_predict=1)
-            saved = self._build_messages({"role": "user", "content": ""})[:-1]
-            if len(saved) > 1 + len(PRIMER):
-                self.llm.chat(saved, tools=tools, cancel=cancel, num_predict=1)
-
-    def _wait_for_warm_up(self, cancel: CancelToken) -> None:
-        while not self._warming.acquire(timeout=0.1):
-            cancel.raise_if_cancelled()
-        self._warming.release()
+        tools = self.registry.schemas()
+        base = [{"role": "system", "content": SYSTEM_PROMPT}, PRIMER[0]]
+        self.llm.chat(base, tools=tools, cancel=cancel, num_predict=1)
+        saved = self._build_messages({"role": "user", "content": ""})[:-1]
+        if len(saved) > 1 + len(PRIMER):
+            self.llm.chat(saved, tools=tools, cancel=cancel, num_predict=1)
 
     # --------------------------------------------------------------------------- loop
     def handle(self, user_text: str, cancel: CancelToken | None = None) -> TurnResult:
@@ -199,7 +195,7 @@ class Brain:
         record: list[dict] = [user_message]
         actions: list[Action] = []
         try:
-            result = self._run(user_message, record, actions, cancel)
+            result = self._run(user_text, user_message, record, actions, cancel)
         except Cancelled:
             reply = "Parei tudo." if not any(a.result.ok for a in actions) else (
                 "Parei. Antes de parar: " + " ".join(a.result.message for a in actions if a.result.ok))
@@ -213,10 +209,13 @@ class Brain:
         self.memory.add_turn(user_text, result.reply, record)
         return result
 
-    def _run(self, user_message: dict, record: list, actions: list[Action], cancel: CancelToken) -> TurnResult:
-        self._wait_for_warm_up(cancel)
+    def _run(self, user_text: str, user_message: dict, record: list, actions: list[Action],
+             cancel: CancelToken) -> TurnResult:
         context = self.context_factory(cancel)
         messages = self._build_messages(user_message)
+        # "Você apagou o arquivo?" may be answered from an earlier successful result.
+        recall = bool(_RECALL.search(fold(user_text))) and any(
+            m.get("role") == "tool" and str(m.get("content", "")).startswith("OK") for m in messages)
         succeeded: dict[str, str] = {}  # signature -> message, for tools that must not repeat
         failures: dict[str, int] = {}
         invalid = 0
@@ -260,7 +259,7 @@ class Brain:
                     messages.append({"role": "user", "content": "[sistema] A resposta veio vazia. Use uma "
                                      "ferramenta ou responda em uma frase."})
                     continue
-                succeeded_any = any(a.result.ok for a in actions)
+                succeeded_any = recall or any(a.result.ok for a in actions)
                 if not succeeded_any and (claims_action(content) or mentions_reading(content)):
                     if not corrected_claim and step < self.max_steps:
                         corrected_claim = True

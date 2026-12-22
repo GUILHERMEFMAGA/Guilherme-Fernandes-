@@ -57,19 +57,25 @@ def test_stop_while_waiting_for_confirmation(env):
 
 
 def test_requests_wait_for_the_warm_up(env):
-    def slow_warm_up(messages, cancel):
-        time.sleep(0.4)
+    ready = threading.Event()
+
+    def slow_model(messages, cancel):
+        ready.wait(3)
         return say("")
 
+    env.llm.push(slow_model, say("Pronto para ajudar."))
+    env.assistant.run_in_background(env.assistant.brain.warm_up)
     env.assistant.start()
-    env.llm.push(slow_warm_up, say("Pronto para ajudar."))
-    threading.Thread(target=env.assistant.brain.warm_up).start()
     wait_for(lambda: env.llm.calls)
     env.assistant.submit("oi")
+    env.assistant.stop()  # drops queued requests, not the preparation of the model
+    env.assistant.submit("oi de novo")
     time.sleep(0.2)
-    assert len(env.llm.calls) == 1  # the request is not sent while warming up
+    assert len(env.llm.calls) == 1  # nothing is sent while warming up
+    ready.set()
     wait_for(lambda: replies(env))
-    assert replies(env) == ["Pronto para ajudar."]
+    assert replies(env) == ["Pronto para ajudar."] and len(env.llm.calls) == 2
+    assert ("notice", {"text": "Na fila: oi de novo"}) in env.events
     env.assistant.shutdown()
 
 

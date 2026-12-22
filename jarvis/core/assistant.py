@@ -8,7 +8,7 @@ import threading
 from typing import Any, Callable
 
 from core.brain import Brain, TurnResult
-from core.cancel import CancelToken
+from core.cancel import CancelToken, Cancelled
 from core.safety import Confirmer, ConfirmRequest
 from core.text import is_stop_command, parse_yes_no
 from core.tools import Session, ToolContext, summarize_arguments
@@ -39,6 +39,8 @@ class Assistant:
         confirmer.on_resolved = self._resolved
         self._queue: queue.Queue = queue.Queue()
         self._token: CancelToken | None = None
+        self._job_running = False
+        self._closing = CancelToken()  # cancels a background job (model warm-up) on exit
         self._worker: threading.Thread | None = None
 
     # --------------------------------------------------------------------------- events
@@ -123,15 +125,20 @@ class Assistant:
 
     @property
     def busy(self) -> bool:
-        return self._token is not None or not self._queue.empty()
+        return self._token is not None or self._job_running or not self._queue.empty()
 
     def stop(self) -> None:
         """F12 / stop button: cancel the task, the queue, the question and the speech."""
+        jobs = []
         while True:
             try:
-                self._queue.get_nowait()
+                item = self._queue.get_nowait()
             except queue.Empty:
                 break
+            if callable(item):
+                jobs.append(item)  # preparing the model is not something to stop
+        for job in jobs:
+            self._queue.put(job)
         token = self._token
         if token:
             token.cancel()
@@ -152,6 +159,11 @@ class Assistant:
             winsound.MessageBeep()
 
     # --------------------------------------------------------------------------- worker
+    def run_in_background(self, job: Callable[[CancelToken], None]) -> None:
+        """Run ``job`` on the worker thread; requests submitted meanwhile wait their turn."""
+        self._job_running = True
+        self._queue.put(job)
+
     def start(self) -> None:
         if self._worker is None:
             self._worker = threading.Thread(target=self._run, daemon=True, name="jarvis-worker")
@@ -160,12 +172,23 @@ class Assistant:
     def _run(self) -> None:
         initialize_com()
         while True:
-            text = self._queue.get()
-            if text is None:
+            item = self._queue.get()
+            if item is None:
                 return
-            self.handle_text(text)
+            if callable(item):
+                try:
+                    item(self._closing)
+                except Cancelled:
+                    pass
+                except Exception:
+                    log.exception("Background job failed")
+                finally:
+                    self._job_running = False
+            else:
+                self.handle_text(item)
 
     def shutdown(self) -> None:
+        self._closing.cancel()
         self.stop()
         self._queue.put(None)
         if self._worker:

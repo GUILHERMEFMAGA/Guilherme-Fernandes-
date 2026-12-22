@@ -23,6 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
+from core.cancel import CancelToken  # noqa: E402
 from core.config import Config, ConfigError, ascii_safe_path, load_config, resolve_model  # noqa: E402
 from core.llm import LLMError, OllamaClient  # noqa: E402
 
@@ -143,11 +144,11 @@ def console_confirm(assistant):
     assistant.confirmer.handler = ask
 
 
-def warm_up(llm: OllamaClient, assistant) -> str | None:
+def warm_up(llm: OllamaClient, assistant, cancel: CancelToken | None = None) -> str | None:
     """Load the model and let it read the instructions; returns an error message or ``None``."""
     try:
         llm.preload()
-        assistant.brain.warm_up()
+        assistant.brain.warm_up(cancel)
     except LLMError as exc:
         return str(exc)
     return None
@@ -170,7 +171,10 @@ def run_text(config: Config, assistant=None) -> int:
             return 1
         assistant = build(config, llm=llm, on_event=console_events, console_mode=True)
         print(f"Carregando o modelo {llm.model} (na primeira vez pode levar um ou dois minutos)...")
-        error = warm_up(llm, assistant)
+        try:
+            error = warm_up(llm, assistant)
+        except KeyboardInterrupt:
+            error = "Carregamento interrompido; o primeiro pedido vai demorar mais."
         if error:
             print(error)
     assistant.on_event = console_events
@@ -325,18 +329,20 @@ def run_ui(config: Config) -> int:
         if voice:
             app.root.bind("<F8>", lambda event: voice.talk())
 
-    def prepare() -> None:
-        problem = llm_problem(llm)
-        if problem:
-            post("notice", {"text": problem})
-            return
+    def prepare(cancel: CancelToken) -> None:
         post("loading", {"value": True, "source": "model"})
-        post("notice", {"text": f"Carregando o modelo {llm.model} (na primeira vez pode levar um ou dois minutos)…"})
-        error = warm_up(llm, assistant)
-        post("notice", {"text": error or "Modelo pronto."})
-        post("loading", {"value": False, "source": "model"})
+        try:
+            problem = llm_problem(llm)
+            if problem:
+                post("notice", {"text": problem})
+                return
+            post("notice", {"text": f"Carregando o modelo {llm.model} (na primeira vez pode levar um ou dois "
+                                    "minutos)…"})
+            post("notice", {"text": warm_up(llm, assistant, cancel) or "Modelo pronto."})
+        finally:
+            post("loading", {"value": False, "source": "model"})
 
-    threading.Thread(target=prepare, daemon=True, name="llm-preload").start()
+    assistant.run_in_background(prepare)  # typed requests wait until the model is ready
     if voice:
         voice.start_speaker()
         threading.Thread(target=voice.start_listener, daemon=True, name="voice-loader").start()

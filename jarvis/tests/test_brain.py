@@ -100,6 +100,15 @@ def test_false_claim_gets_one_chance_to_call_the_tool(env):
     assert result.reply == "Abri o Chrome."
 
 
+def test_questions_about_earlier_actions_use_the_history(env):
+    env.llm.push(call("open_app", name="chrome"), say("Abri o Chrome."))
+    env.ask("abre o chrome")
+    env.llm.push(say("Sim, eu abri o Chrome."))
+    assert env.ask("você abriu o chrome?").reply == "Sim, eu abri o Chrome."
+    env.llm.push(say("Abri o Spotify."), say("Abri o Spotify."))
+    assert env.ask("abre o spotify").reply.startswith("Não executei nenhuma ação")
+
+
 def test_invented_battery_level_is_rejected(env):
     env.llm.push(say("A bateria está em 55%."), call("get_system_info"), say("A bateria está em 80%."))
     assert env.ask("quanto de bateria?").reply == "A bateria está em 80%."

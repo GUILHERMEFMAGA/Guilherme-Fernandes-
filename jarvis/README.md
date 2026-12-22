@@ -128,6 +128,27 @@ Abra no Bloco de Notas com o JARVIS fechado. Cada linha tem um comentário. Os m
 | Não digita em um programa aberto como administrador | O Windows bloqueia; abra o programa normalmente |
 | Instalação quebrada | Apague a pasta `.venv` e rode o `setup.bat` de novo |
 
+## O que foi testado
+
+Automaticamente, num **Windows real do GitHub Actions** (Windows Server 2025, 4 núcleos, 16 GB, sem
+placa de vídeo, com o `qwen3.5:4b`):
+
+- o `setup.bat` do zero e o `--check`;
+- os três exemplos principais: abrir o Bloco de Notas e escrever "olá", perguntar a bateria e apagar um
+  arquivo (pergunta antes; o arquivo vai para a Lixeira);
+- atalhos, acentos, clique por nome, minimizar/maximizar/restaurar, aviso de "salvar?", abrir, renomear,
+  mover e procurar arquivos, abrir site, pesquisar, temporizador e recusa do PowerShell;
+- voz sem microfone (o Piper fala e o Whisper escuta): reconheceu "Jarvis, …", e ruídos não confirmaram nada;
+- a interface abrindo, aceitando digitação e respondendo.
+
+**Ainda não testado (confira no seu PC):**
+
+- microfone e alto-falante de verdade, com a sua voz e o barulho do ambiente;
+- volume (o servidor de teste não tem placa de som), bloqueio de tela e as teclas físicas F8/F12;
+- Windows 10/11 "de casa": o Bloco de Notas novo do Windows 11, Calculadora e apps da Microsoft Store,
+  WhatsApp, Office;
+- um PC com 8 GB de RAM, a leitura de bateria num notebook e o modelo `qwen3.5:9b`.
+
 ## Para desenvolvedores
 
 ```

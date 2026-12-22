@@ -237,8 +237,8 @@ def remaining_tools() -> None:
 
     ok("open_site", tool("open_site", url="example.com"))
     result = tool("web_search", query="capital do Brasil")
-    check("web_search", result is not None and result.ok, "resultados lidos" if result and result.untrusted
-          else "abriu no navegador (fallback)")
+    check("web_search_reads_results", result is not None and result.ok and result.untrusted,
+          "" if result is None else result.message)
     if result and result.data:
         note("  " + result.data["text"][:400])
 

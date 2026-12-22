@@ -10,6 +10,10 @@ import sys
 
 sys.coinit_flags = 0  # COM multithreaded: pywinauto/pycaw run on worker threads (set before imports)
 
+import warnings
+
+warnings.filterwarnings("ignore", message=".*coinit_flags.*|Revert to STA COM.*", category=UserWarning)
+
 import argparse
 import logging
 import logging.handlers
@@ -352,8 +356,8 @@ def run_check(config: Config) -> int:
     report(sys.version_info[:2] == (3, 11), f"Python {sys.version.split()[0]}", "use o Python 3.11 (setup.bat)")
     modules = ["yaml", "psutil", "numpy", "customtkinter", "sounddevice", "faster_whisper", "piper",
                "send2trash", "pyautogui", "pynput"]
-    if sys.platform == "win32":
-        modules += ["pywinauto", "win32com.client", "pycaw.pycaw", "comtypes"]
+    if sys.platform == "win32":  # COM libraries first: PortAudio (sounddevice) would pick another mode
+        modules = ["win32com.client", "comtypes", "pycaw.pycaw", "pywinauto"] + modules
     for name in modules:
         try:
             __import__(name)

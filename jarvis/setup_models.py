@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+os.environ.setdefault("HF_HUB_VERBOSITY", "error")  # no token is needed; hide that warning
 warnings.filterwarnings("ignore", message=".*local_dir_use_symlinks.*")
 
 from core.config import ConfigError, load_config, resolve_model  # noqa: E402

@@ -15,7 +15,8 @@ from hands.windows import wait_for_new_window
 
 log = logging.getLogger(__name__)
 
-SEARCH_URL = "https://html.duckduckgo.com/html/?kl=br-pt&q="
+# The "lite" page: the full HTML page answers automated requests with a challenge (seen on CI).
+SEARCH_URL = "https://lite.duckduckgo.com/lite/?kl=br-pt&q="
 BROWSER_SEARCH_URL = "https://duckduckgo.com/?kl=br-pt&q="
 _USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
                "Chrome/130.0 Safari/537.36")
@@ -53,31 +54,33 @@ def normalize_url(raw: str) -> str:
 
 
 class _ResultParser(HTMLParser):
-    """Titles, links and snippets from DuckDuckGo's plain HTML results page."""
+    """Titles, links and snippets from DuckDuckGo's lite results page."""
 
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.results: list[dict] = []
         self._field: str | None = None
+        self._ad = False
 
     def handle_starttag(self, tag, attrs):
-        if tag != "a":
-            return
         attributes = dict(attrs)
         classes = (attributes.get("class") or "").split()
-        if "result__a" in classes:
+        if tag == "tr":
+            self._ad = "result-sponsored" in classes
+        if self._ad:
+            return
+        if tag == "a" and "result-link" in classes:
             url = attributes.get("href") or ""
             if "duckduckgo.com/y.js" in url:  # advertisement
-                self._field = None
                 return
             target = parse_qs(urlsplit(url).query).get("uddg")
             self.results.append({"title": "", "url": target[0] if target else url, "snippet": ""})
             self._field = "title"
-        elif "result__snippet" in classes and self.results:
+        elif tag == "td" and "result-snippet" in classes and self.results:
             self._field = "snippet"
 
     def handle_endtag(self, tag):
-        if tag == "a":
+        if (tag == "a" and self._field == "title") or (tag == "td" and self._field == "snippet"):
             self._field = None
 
     def handle_data(self, data):

@@ -195,10 +195,17 @@ def test_open_site(env):
     assert result.ok and env.shell.urls == ["https://youtube.com"]
 
 
+# Same structure as the real lite page, captured on a Windows CI runner.
 PAGE = """
-<div class="result"><a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fpt.wikipedia.org%2Fwiki%2FBrasil&amp;rut=1">Brasil - <b>Wikipédia</b></a>
-<a class="result__snippet" href="x">O Brasil é o <b>maior</b> país da América do Sul.</a></div>
-<div class="result result--ad"><a class="result__a" href="https://duckduckgo.com/y.js?ad=1">Anúncio</a></div>
+<table>
+<tr class="result-sponsored"><td><a rel="nofollow" href="https://duckduckgo.com/y.js?ad=1" class='result-link'>Anúncio</a></td></tr>
+<tr class="result-sponsored"><td class='result-snippet'>Compre já</td></tr>
+<tr><td>1.&nbsp;</td><td><a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fpt.wikipedia.org%2Fwiki%2FBrasil&amp;rut=1" class='result-link'>Brasil - <b>Wikipédia</b></a></td></tr>
+<tr><td>&nbsp;</td><td class='result-snippet'>
+    O Brasil é o <b>maior</b> país da América do Sul.
+</td></tr>
+<tr><td>&nbsp;</td><td><span class='link-text'>pt.wikipedia.org/wiki/Brasil</span></td></tr>
+</table>
 """
 
 
@@ -212,7 +219,7 @@ def test_web_search_returns_untrusted_results(env):
     env.web.page = PAGE
     result = run(env, "web_search", query="Brasil")
     assert result.ok and result.untrusted and "Wikipédia" in result.data["text"]
-    assert env.web.requests[0].startswith("https://html.duckduckgo.com/html/")
+    assert env.web.requests[0].startswith("https://lite.duckduckgo.com/lite/")
 
 
 def test_web_search_falls_back_to_the_browser(env):

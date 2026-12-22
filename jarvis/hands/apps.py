@@ -195,8 +195,21 @@ def _open_app(args: dict, ctx: ToolContext) -> ToolResult:
         manager.focus(window.handle)
         ctx.session.turn_window = ctx.session.last_window = window.handle
         ctx.cancel.sleep(0.8)  # let the new window finish loading before anything is typed
+        if entry is _NOTEPAD:
+            _ensure_blank_document(ctx, window.handle)
         return ToolResult(True, f"Abri {entry.name} (janela '{label(window)}').")
     return ToolResult(True, f"Mandei abrir {entry.name}; a janela que apareceu foi '{label(window)}'.")
+
+
+def _ensure_blank_document(ctx: ToolContext, handle: int) -> None:
+    """Windows 11's Notepad reopens earlier tabs; new text must not land inside one of them."""
+    window = ctx.desktop.windows.foreground()
+    if window is None or window.handle != handle or window.process_name.lower() != "notepad.exe":
+        return
+    if fold(window.title).lstrip("*• ").startswith(("sem titulo", "untitled")):
+        return
+    ctx.desktop.keyboard.hotkey(["ctrl", "n"])  # a new empty tab; nothing is closed or changed
+    ctx.cancel.sleep(0.5)
 
 
 def _prepare_close(args: dict, ctx: ToolContext) -> Prepared:

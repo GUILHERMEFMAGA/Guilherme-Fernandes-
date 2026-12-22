@@ -11,6 +11,7 @@ sys.coinit_flags = 0
 
 import os  # noqa: E402
 import platform  # noqa: E402
+import re  # noqa: E402
 import subprocess  # noqa: E402
 import time  # noqa: E402
 import traceback  # noqa: E402
@@ -360,6 +361,11 @@ def real_app_window() -> None:
             if len(memory.history_messages(1000)) > before:
                 break
         check("ui_typed_request_answered", len(memory.history_messages(1000)) > before)
+        log_text = log_file.read_text(encoding="utf-8", errors="replace")
+        after = log_text[log_text.rfind(f"Request: {phrase}"):]
+        timing = re.search(r"prompt (\S+) tokens in ([\d.]+)s", after)
+        note(f"  primeiro pedido da interface: {timing.group(0) if timing else '?'}")
+        check("ui_first_request_reads_little", bool(timing) and float(timing.group(2)) < 12)
         time.sleep(1.5)
         save_small(OUT / "ui.jpg")
         check("ui_process_alive", process.poll() is None)

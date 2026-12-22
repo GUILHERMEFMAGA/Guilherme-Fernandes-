@@ -236,6 +236,19 @@ def test_speaker_plays_and_reports_state():
     speaker.close()
 
 
+def test_speaker_without_output_device_warns_once():
+    def no_device(**options):
+        raise RuntimeError("Error querying device -1")
+
+    errors = []
+    speaker = PiperSpeaker(lambda: FakeVoice(), stream_factory=no_device, on_error=errors.append)
+    speaker.say("um")
+    speaker.say("dois")
+    assert speaker.wait_idle(2)
+    assert errors == ["Error querying device -1"]
+    speaker.close()
+
+
 def test_speaker_stops_quickly():
     FakeStream.opened.clear()
     speaker = PiperSpeaker(lambda: FakeVoice(seconds=5), stream_factory=FakeStream)

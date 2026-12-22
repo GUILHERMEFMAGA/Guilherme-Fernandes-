@@ -8,7 +8,7 @@ pede para abrir um site ou pesquisar.
 | Parte | O que usa |
 |---|---|
 | Cérebro (entende o pedido) | [Ollama](https://ollama.com) com `qwen3.5:4b` (8 GB de RAM) ou `qwen3.5:9b` (16 GB+) |
-| Ouvir | faster-whisper `small` (português) |
+| Ouvir | faster-whisper em português: `base` (espera "Jarvis" e ouve "sim/não") e `small` (transcreve o pedido) |
 | Falar | Piper, voz masculina `pt_BR-faber-medium` |
 | Tela | CustomTkinter (tema escuro) |
 
@@ -50,6 +50,8 @@ pede para abrir um site ou pesquisar.
   criados continuam (peça "cancela o temporizador").
 - O microfone fica **mudo enquanto o JARVIS fala**. Espere ele terminar antes de responder por voz, ou
   use os botões **Sim/Não**.
+- Para confirmar falando, responda curto: **"sim"**, **"pode"** ou **"confirmo"**. Um "sim" no meio de uma
+  conversa não conta. **"não"** ou **"cancela"** sempre cancelam.
 
 Só texto no terminal: `run.bat --text` (digite `sair` para encerrar).
 Conferir a instalação: `run.bat --check`.
@@ -67,8 +69,10 @@ Conferir a instalação: `run.bat --check`.
 - "aumenta o volume" · "coloca o volume em 30" · "tira um print"
 - "me lembra em 10 minutos de tirar o bolo" · "bloqueia a tela"
 
-A primeira resposta depois de abrir pode demorar mais (o modelo está carregando). Em PCs sem placa de
-vídeo, cada pedido pode levar de vários segundos a mais de um minuto.
+**Velocidade:** ao abrir, o JARVIS carrega o modelo e lê as instruções (status *CARREGANDO*). Em um PC sem
+placa de vídeo isso leva de um a dois minutos; dá para digitar antes, e o pedido é atendido assim que o
+modelo estiver pronto. Depois,
+a maioria dos pedidos leva de 3 a 20 segundos (medido numa máquina virtual de 4 núcleos, sem GPU).
 
 ## Segurança
 
@@ -107,6 +111,7 @@ Abra no Bloco de Notas com o JARVIS fechado. Cada linha tem um comentário. Os m
 | `voice.enabled` | `false` desliga microfone e fala |
 | `voice.wake_enabled` | `false`: só F8 ou botão ativam o microfone |
 | `voice.min_rms` | aumente se ruídos ativam o reconhecimento; diminua se o microfone é baixo |
+| `llm.keep_alive` | quanto tempo o modelo fica na memória sem uso (é liberado ao fechar) |
 | `voice.input_device` / `output_device` | escolher outro microfone ou alto-falante (número ou nome) |
 
 ## Problemas comuns
@@ -118,7 +123,8 @@ Abra no Bloco de Notas com o JARVIS fechado. Cada linha tem um comentário. Os m
 | Muito lento ou "memória insuficiente" | Feche outros programas; use `model: qwen3.5:4b` |
 | Erro ao carregar DLL (`ctranslate2`, `onnxruntime`) | `winget install -e --id Microsoft.VCRedist.2015+.x64` |
 | Não ouve | Configurações → Privacidade e segurança → Microfone → permitir apps de área de trabalho |
-| Não entende "Jarvis" | Use F8; ou mude `wake_model` para `small` (mais preciso, usa mais CPU) |
+| Não entende "Jarvis" | Use F8; ou mude `wake_model` para `small` (mais preciso, usa mais CPU) e rode o `setup.bat` |
+| Responde quando ninguém chamou | Uma frase parecida com "Jarvis" (ex.: "já vi esse…") pode ativar; desligue com `wake_enabled: false` |
 | Não digita em um programa aberto como administrador | O Windows bloqueia; abra o programa normalmente |
 | Instalação quebrada | Apague a pasta `.venv` e rode o `setup.bat` de novo |
 

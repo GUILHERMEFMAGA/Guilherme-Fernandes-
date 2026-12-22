@@ -45,8 +45,11 @@ class PiperSpeaker:
     """Queued, interruptible speech on its own thread."""
 
     def __init__(self, voice_loader: Callable[[], Any], *, output_device=None,
-                 on_state: Callable[[bool], None] | None = None, stream_factory: Callable | None = None) -> None:
+                 on_state: Callable[[bool], None] | None = None, stream_factory: Callable | None = None,
+                 on_error: Callable[[str], None] | None = None) -> None:
         self._loader = voice_loader
+        self.on_error = on_error or (lambda message: None)
+        self._failed = False
         self._voice: Any = None
         self.output_device = output_device
         self.on_state = on_state or (lambda speaking: None)
@@ -160,8 +163,12 @@ class PiperSpeaker:
                 if generation == self._generation:
                     self.on_state(True)
                     self._play(generation, item)
-            except Exception:
-                log.exception("Speech failed")
+                    self._failed = False
+            except Exception as exc:
+                if not self._failed:  # no speaker: warn once, not on every reply
+                    self._failed = True
+                    log.exception("Speech failed")
+                    self.on_error(str(exc))
             finally:
                 with self._lock:
                     self._busy -= 1

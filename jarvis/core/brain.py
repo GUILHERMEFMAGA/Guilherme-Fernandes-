@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import threading
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Callable
@@ -51,7 +52,7 @@ _CLAIM = re.compile(
     r"restaurei|desliguei|liguei|copiei|gravei|acrescentei|adicionei)\b"
 )
 _STATE = re.compile(
-    r"^(pronto|prontinho|feito|concluido)\b|\b(foi|foram|esta|estao|ficou) (aberto|aberta|fechado|"
+    r"^(pronto|prontinho|feito|concluido)\b(?!\s+(para|pra)\b)|\b(foi|foram|esta|estao|ficou) (aberto|aberta|fechado|"
     r"fechada|apagado|apagada|excluido|excluida|criado|criada|salvo|salva|movido|movida|renomeado|"
     r"renomeada|enviado|enviada|bloqueado|bloqueada|minimizado|minimizada|maximizado|maximizada|"
     r"definido|definida|ajustado|ajustada)\b"
@@ -150,6 +151,7 @@ class Brain:
         self.num_ctx = num_ctx
         self.on_event = on_event or (lambda kind, payload: None)
         self.clock = clock
+        self._warming = threading.Lock()
         self._leak = re.compile(
             r"<tool_call>|<function=|</function>|\{\s*\"name\"\s*:\s*\"\w+\"\s*,\s*\"(arguments|parameters)\""
             r"|\b(" + "|".join(map(re.escape, registry.names())) + r")\s*\("
@@ -172,9 +174,19 @@ class Brain:
         return [system, *PRIMER, *history, user_message]
 
     def warm_up(self, cancel: CancelToken | None = None) -> None:
-        """Make the model read the instructions and tools now, so the first request is much faster."""
-        messages = [{"role": "system", "content": SYSTEM_PROMPT}, PRIMER[0]]
-        self.llm.chat(messages, tools=self.registry.schemas(), cancel=cancel, num_predict=1)
+        """Make the model read instructions, tools and history now, so the first request is much faster."""
+        with self._warming:
+            tools = self.registry.schemas()
+            base = [{"role": "system", "content": SYSTEM_PROMPT}, PRIMER[0]]
+            self.llm.chat(base, tools=tools, cancel=cancel, num_predict=1)
+            saved = self._build_messages({"role": "user", "content": ""})[:-1]
+            if len(saved) > 1 + len(PRIMER):
+                self.llm.chat(saved, tools=tools, cancel=cancel, num_predict=1)
+
+    def _wait_for_warm_up(self, cancel: CancelToken) -> None:
+        while not self._warming.acquire(timeout=0.1):
+            cancel.raise_if_cancelled()
+        self._warming.release()
 
     # --------------------------------------------------------------------------- loop
     def handle(self, user_text: str, cancel: CancelToken | None = None) -> TurnResult:
@@ -202,6 +214,7 @@ class Brain:
         return result
 
     def _run(self, user_message: dict, record: list, actions: list[Action], cancel: CancelToken) -> TurnResult:
+        self._wait_for_warm_up(cancel)
         context = self.context_factory(cancel)
         messages = self._build_messages(user_message)
         succeeded: dict[str, str] = {}  # signature -> message, for tools that must not repeat

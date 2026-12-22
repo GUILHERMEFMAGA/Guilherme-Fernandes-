@@ -31,6 +31,15 @@ def test_find_installed_app_by_name(env):
     assert normalize_name("o meu aplicativo Spotify") == "spotify"
 
 
+def test_restored_notepad_tab_gets_a_new_blank_one(env):
+    assert run(env, "open_app", name="bloco de notas").ok
+    assert env.keyboard.hotkeys == []  # a new untitled document needs nothing
+    env.apps.CATALOG = {**env.apps.CATALOG, "notepad.exe": ("lista de compras - Bloco de Notas", "Notepad.exe")}
+    env.windows.windows.clear()
+    assert run(env, "open_app", name="bloco de notas").ok
+    assert env.keyboard.hotkeys == [["ctrl", "n"]]
+
+
 def test_open_installed_app(env):
     result = run(env, "open_app", name="Spotify")
     assert result.ok and "Spotify Free" in result.message

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import builtins
+import threading
 import time
 
 import main
@@ -52,6 +53,23 @@ def test_stop_while_waiting_for_confirmation(env):
     env.assistant.stop()
     wait_for(lambda: replies(env))
     assert target.exists() and replies(env)[0].startswith("Parei")
+    env.assistant.shutdown()
+
+
+def test_requests_wait_for_the_warm_up(env):
+    def slow_warm_up(messages, cancel):
+        time.sleep(0.4)
+        return say("")
+
+    env.assistant.start()
+    env.llm.push(slow_warm_up, say("Pronto para ajudar."))
+    threading.Thread(target=env.assistant.brain.warm_up).start()
+    wait_for(lambda: env.llm.calls)
+    env.assistant.submit("oi")
+    time.sleep(0.2)
+    assert len(env.llm.calls) == 1  # the request is not sent while warming up
+    wait_for(lambda: replies(env))
+    assert replies(env) == ["Pronto para ajudar."]
     env.assistant.shutdown()
 
 

@@ -199,6 +199,7 @@ def test_history_keeps_context_but_not_untrusted_text(env):
     ("Abri o Chrome. Mais alguma coisa?", True), ("Pronto, ficou salvo!", True),
     ("Quer que eu abra o Chrome?", False), ("Posso abrir programas e apagar arquivos.", False),
     ("Não abri nada ainda.", False), ("Quer que eu deixe o volume em 50%?", False),
+    ("Pronto para ajudar!", False), ("Pronto! Aberto.", True),
 ])
 def test_claim_detection(reply, claim):
     assert (claims_action(reply) or mentions_reading(reply)) is claim
@@ -210,6 +211,16 @@ def test_warm_up_reads_instructions_and_first_exchange(env):
     env.ask("oi")
     warm, first = env.llm.calls
     assert first[: len(warm)] == warm  # the real request only appends to what was read
+
+
+def test_warm_up_also_reads_the_saved_history(env):
+    env.llm.push(say("Oi."))
+    env.ask("oi")
+    env.llm.push(say(""), say(""), say("Tudo bem."))
+    env.assistant.brain.warm_up()
+    env.ask("tudo bem?")
+    _, primer, history, request = env.llm.calls
+    assert history[: len(primer)] == primer and request[: len(history)] == history
 
 
 def test_reply_markdown_and_thinking_are_removed(env):

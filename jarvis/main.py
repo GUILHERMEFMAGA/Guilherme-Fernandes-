@@ -212,8 +212,14 @@ class VoiceController:
         from voice.speak import PiperSpeaker, load_piper_voice
 
         model = self.config.piper_model_path
+
+        def speech_failed(error: str) -> None:
+            self.post("notice", {"text": "Não consegui tocar o áudio (há um alto-falante ou fone ligado?). "
+                                         "As respostas continuam na tela."})
+
         self.speaker = PiperSpeaker(lambda: load_piper_voice(model), output_device=self.config.voice.output_device,
-                                    on_state=lambda value: self.post("speaking", {"value": value}))
+                                    on_state=lambda value: self.post("speaking", {"value": value}),
+                                    on_error=speech_failed)
         self.speaker.preload()
         self.assistant.speaker = self.speaker
 

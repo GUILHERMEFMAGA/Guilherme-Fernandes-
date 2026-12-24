@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS — Guia de instalação (um passo por vez)</title>
+<style>
+  :root{
+    --bg:#0b1220; --card:#131c2e; --card2:#0f172a; --line:#24324d;
+    --txt:#e2e8f0; --muted:#94a3b8;
+    --blue:#38bdf8; --green:#34d399; --yellow:#fbbf24; --purple:#a78bfa;
+    --red:#f87171; --accent:#22d3ee;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--txt);
+    font-family:"Segoe UI",system-ui,-apple-system,sans-serif;
+    font-size:18px; line-height:1.55;
+  }
+  main{max-width:840px; margin:0 auto; padding:24px 18px 80px}
+  a{color:var(--accent)}
+  h1{font-size:30px; margin:0 0 6px}
+  h2{font-size:15px; letter-spacing:2px; text-transform:uppercase; margin:44px 0 14px}
+  h3{font-size:22px; margin:0}
+  p{margin:8px 0}
+  b{color:#fff}
+  kbd{
+    background:#0b1220; border:1px solid var(--line); border-bottom-width:3px;
+    border-radius:6px; padding:1px 8px; font-family:Consolas,monospace; font-size:16px;
+  }
+
+  /* ---------- topo / progresso ---------- */
+  header.hero{
+    text-align:center; padding:36px 18px 10px;
+    background:radial-gradient(ellipse at top,#132038 0%,var(--bg) 70%);
+  }
+  .hero .tag{color:var(--accent); font-size:14px; letter-spacing:3px; text-transform:uppercase}
+  .hero p{color:var(--muted); max-width:560px; margin:8px auto 0}
+  .bar-wrap{
+    position:sticky; top:0; z-index:50;
+    background:rgba(11,18,32,.92); backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line); padding:10px 16px;
+  }
+  .bar-inner{max-width:840px; margin:0 auto; display:flex; gap:14px; align-items:center}
+  .bar-label{font-size:15px; white-space:nowrap; color:var(--muted)}
+  .bar-label b{color:var(--accent); font-size:17px}
+  .bar{flex:1; height:12px; background:#0f172a; border:1px solid var(--line); border-radius:99px; overflow:hidden}
+  .bar>div{height:100%; width:0; background:linear-gradient(90deg,var(--blue),var(--green)); transition:width .35s}
+  .btn-next{
+    background:var(--accent); color:#04222a; border:0; border-radius:10px;
+    font-weight:800; font-size:15px; padding:9px 14px; cursor:pointer; white-space:nowrap;
+  }
+  .btn-next:hover{filter:brightness(1.1)}
+  .reset{
+    background:none; border:1px solid var(--line); color:var(--muted);
+    border-radius:8px; font-size:13px; padding:6px 10px; cursor:pointer;
+  }
+  .reset:hover{color:var(--red); border-color:var(--red)}
+
+  /* ---------- mapa das fases ---------- */
+  .map{
+    background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:18px 20px; margin-top:26px;
+  }
+  .map ol{margin:10px 0 0; padding-left:22px}
+  .map li{margin:6px 0}
+  .chip{display:inline-block; width:14px; height:14px; border-radius:4px; margin-right:8px; vertical-align:-1px}
+  .c1{background:var(--blue)} .c2{background:var(--green)} .c3{background:var(--yellow)} .c4{background:var(--purple)}
+  .rule{
+    margin-top:14px; padding:12px 14px; border-radius:10px; font-size:16px;
+    background:#1c1431; border:1px solid #4c2f8a; color:#ddd6fe;
+  }
+
+  /* ---------- fases e passos ---------- */
+  .phase-title{display:flex; align-items:center; gap:10px}
+  .phase-title .badge{
+    font-size:13px; font-weight:800; padding:4px 10px; border-radius:99px; letter-spacing:1px;
+  }
+  .b1{background:#0c4a6e; color:#7dd3fc}
+  .b2{background:#065f46; color:#6ee7b7}
+  .b3{background:#78350f; color:#fcd34d}
+  .b4{background:#4c1d95; color:#ddd6fe}
+  .phase-sub{color:var(--muted); font-size:16px; margin:2px 0 0}
+
+  .step{
+    background:var(--card); border:1px solid var(--line); border-radius:16px;
+    padding:20px 22px; margin:16px 0; scroll-margin-top:80px;
+    transition:border-color .3s, opacity .3s;
+  }
+  .step.done{opacity:.5; border-color:#1e3a2f}
+  .step.done .step-head h3{text-decoration:line-through; text-decoration-color:var(--green)}
+  .step.flash{border-color:var(--accent); box-shadow:0 0 0 4px rgba(34,211,238,.18)}
+  .step-head{display:flex; align-items:center; gap:14px; flex-wrap:wrap}
+  .num{
+    flex:none; width:44px; height:44px; border-radius:12px;
+    background:#0b1220; border:2px solid var(--accent); color:var(--accent);
+    display:flex; align-items:center; justify-content:center;
+    font-weight:900; font-size:20px;
+  }
+  .done .num{background:#065f46; border-color:var(--green); color:#fff}
+  .check{
+    margin-left:auto; display:flex; align-items:center; gap:8px; cursor:pointer;
+    background:#0b1220; border:1px solid var(--line); border-radius:10px;
+    padding:8px 14px; font-size:15px; font-weight:700; color:var(--muted); user-select:none;
+  }
+  .check:hover{border-color:var(--green); color:#fff}
+  .check input{width:20px; height:20px; accent-color:var(--green); cursor:pointer}
+  .check:has(input:checked){background:#052e22; border-color:var(--green); color:#6ee7b7}
+  .hint{color:var(--muted); font-size:16px}
+  .mini{margin:12px 0 4px; padding-left:24px}
+  .mini li{margin:7px 0}
+  .warn{
+    margin:12px 0; padding:12px 16px; border-radius:10px; font-size:16px;
+    background:#3b1d1d; border:1px solid #7f1d1d; color:#fecaca;
+  }
+  .warn b{color:#fff}
+  .info{
+    margin:12px 0; padding:12px 16px; border-radius:10px; font-size:16px;
+    background:#172554; border:1px solid #1e40af; color:#bfdbfe;
+  }
+  .okbox{
+    margin:12px 0; padding:12px 16px; border-radius:10px; font-size:16px;
+    background:#052e22; border:1px solid #14532d; color:#bbf7d0;
+  }
+
+  /* ---------- caixa de código ---------- */
+  .code\boxed{
+    position:relative; margin:14px 0 6px;
+    background:#060b14; border:1px solid var(--line); border-radius:12px;
+    padding:16px 110px 16px 18px;
+  }
+  .codebox code{
+    font-family:Consolas,"Courier New",monospace; font-size:20px; color:#7dd3fc;
+    word-break:break-all;
+  }
+  .copy{
+    position:absolute; top:12px; right:12px;
+    background:var(--accent); color:#04222a; border:0; border-radius:9px;
+    font-weight:800; font-size:15px; padding:9px 16px; cursor:pointer;
+  }
+  .copy:hover{filter:brightness(1.12)}
+  .copy.ok{background:var(--green); color:#052e22}
+  .after{font-size:15px; color:var(--muted); margin-top:4px}
+
+  /* ---------- botão grande de download ---------- */
+  .dl{
+    display:block; text-align:center; text-decoration:none;
+    background:linear-gradient(135deg,#0e7490,#155e75); color:#ecfeff;
+    font-weight:800; font-size:20px; padding:16px; border-radius:12px;
+    border:1px solid #0891b2; margin:14px 0 6px;
+  }
+  .dl:hover{filter:brightness(1.15)}
+  .dl small{display:block; font-weight:400; font-size:14px; color:#a5f3fc; margin-top:4px}
+  .sub-link{font-size:15px; color:var(--muted)}
+  .sub-link a{color:var(--accent)}
+
+  /* ---------- testes e dúvidas ---------- */
+  .test-phrase{
+    background:#060b14; border:1px dashed var(--yellow); border-radius:12px;
+    padding:16px; text-align:center; font-size:20px; color:#fde68a;
+    font-family:Consolas,monospace; margin:12px 0;
+  }
+  details{
+    background:var(--card); border:1px solid var(--line); border-radius:12px;
+    padding:14px 18px; margin:12px 0;
+  }
+  summary{cursor:pointer; font-weight:700; font-size:17px}
+  details p, details li{font-size:16px; color:var(--muted)}
+  details b{color:#fff}
+  .celebrate{
+    display:none; text-align:center; background:var(--card); border:1px solid var(--green);
+    border-radius:16px; padding:26px; margin-top:26px; font-size:20px;
+  }
+  .celebrate.show{display:block}
+  footer{text-align:center; color:var(--muted); font-size:14px; padding:30px 16px 50px}
+  @media (max-width:600px){
+    body{font-size:16px}
+    h1{font-size:24px}
+    .check{margin-left:0; width:100%; justify-content:center}
+    .code\boxed{padding:16px; padding-top:56px}
+    .copy{top:10px; right:10px}
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="tag">Assistente offline para Windows</div>
+  <h1>JARVIS — instalação sem confusão</h1>
+  <p><b>10 passos, um por vez.</b> Faça o passo, marque <b>Já fiz ✓</b> e siga em frente.
+     Se travar em algum, para ali e me avisa — nada aqui tem pressa.</p>
+</header>
+
+<div class="bar-wrap">
+  <div class="bar-inner">
+    <div class="bar-label">Passo <b id="now">1</b> de 10</div>
+    <div class="bar"><div id="fill"></div></div>
+    <button class="btn-next" id="btnNext">Me leva ao próximo passo →</button>
+    <button class="reset" id="btnReset" title="Apaga todas as marcações">recomeçar</button>
+  </div>
+</div>
+
+<main>
+
+  <!-- ================= MAPA ================= -->
+  <div class="map">
+    <b>Como funciona (só leia, nada de fazer ainda):</b>
+    <ol>
+      <li><span class="chip c1"></span><b>Fase 1 — passos 1 a 4:</b> baixar e instalar 3 programas + o JARVIS. Só clicar — <b>nenhum código</b>.</li>
+      <li><span class="chip c2"></span><b>Fase 2 — passos 5 e 6:</b> abrir a pasta certa no VS Code e abrir o terminal.</li>
+      <li><span class="chip c3"></span><b>Fase 3 — passos 7 a 9:</b> <b>aqui sim você cola os códigos</b> — um por vez, com botão de copiar.</li>
+      <li><span class="chip c4"></span><b>Fase 4 — passo 10:</b> testar o JARVIS funcionando.</li>
+    </ol>
+    <div class="rule">⚠️ <b>Regra de ouro:</b> os códigos só funcionam depois que a Fase 1 estiver toda marcada. Não pule fases.</div>
+  </div>
+
+  <!-- ================= FASE 1 ================= -->
+  <h2 class="phase-title"><span class="badge b1">FASE 1</span> Só clicar — nenhum código ainda</h2>
+  <p class="phase-sub">Baixe, abra o instalador, Next até o fim. É só isso.</p>
+
+  <article class="step" id="p1">
+    <div class="step-head">
+      <span class="num">1</span>
+      <h3>Instalar o VS Code</h3>
+      <label class="check"><input type="checkbox" data-step="1"> Já fiz ✓</label>
+    </div>
+    <p class="hint">Se o VS Code já abre no seu computador, marque ✓ e siga para o passo 2.</p>
+    <a class="dl" href="https://code.visualstudio.com/sha/download?build=stable&os=win32-x64-user" target="_blank" rel="noopener">
+      ⬇ Baixar VS Code (Windows)
+      <small>code.visualstudio.com — instalador oficial</small>
+    </a>
+    <ol class="mini">
+      <li>Abra o arquivo <b>VSCodeUserSetup</b> que baixou.</li>
+      <li>Clique <b>Next</b> repetindo (deixe tudo padrão).</li>
+      <li>Clique <b>Finish</b>. Pronto, pode fechar o instalador.</li>
+    </ol>
+  </article>
+
+  <article class="step" id="p2">
+    <div class="step-head">
+      <span class="num">2</span>
+      <h3>Instalar o Python 3.11</h3>
+      <label class="check"><input type="checkbox" data-step="2"> Já fiz ✓</label>
+    </div>
+    <div class="warn">⚠️ <b>Atenção, parte mais importante do guia:</b> na hora de instalar, <b>MARQUE a caixinha
+      "Add python.exe to PATH"</b> lá embaixo, antes de clicar em Install. Se não marcar, o código do passo 7 não vai funcionar.</div>
+    <a class="dl" href="https://www.python.org/ftp/python/3.11.9/python-3.11.9-amd64.exe" target="_blank" rel="noopener">
+      ⬇ Baixar Python 3.11.9 (64-bit)
+      <small>python.org — instalador oficial</small>
+    </a>
+    <ol class="mini">
+      <li>Abra o arquivo <b>python-3.11.9-amd64</b> que baixou.</li>
+      <li><b>MARQUE "Add python.exe to PATH"</b> (fica lá embaixo da janela).</li>
+      <li>Clique <b>Install Now</b> e espere terminar → <b>Close</b>.</li>
+    </ol>
+  </article>
+
+  <article class="step" id="p3">
+    <div class="step-head">
+      <span class="num">3</span>
+      <h3>Instalar o Ollama</h3>
+      <label class="check"><input type="checkbox" data-step="3"> Já fiz ✓</label>
+    </div>
+    <p class="hint">É o "cérebro" do JARVIS — roda offline no seu PC, sem conta e sem chave de nada.</p>
+    <a class="dl" href="https://ollama.com/download/windows" target="_blank" rel="noopener">
+      ⬇ Baixar Ollama (Windows)
+      <small>ollama.com — instalador oficial</small>
+    </a>
+    <ol class="mini">
+      <li>Abra o arquivo <b>OllamaSetup</b> que baixou.</li>
+      <li>Clique <b>Install</b> e espere (é rápido).</li>
+      <li>Pronto — pode fechar. Não precisa fazer mais nada com ele agora.</li>
+    </ol>
+  </article>
+
+  <article class="step" id="p4">
+    <div class="step-head">
+      <span class="num">4</span>
+      <h3>Baixar e extrair o JARVIS</h3>
+      <label class="check"><input type="checkbox" data-step="4"> Já fiz ✓</label>
+    </div>
+    <a class="dl" href="jarvis.zip" download>
+      ⬇ Baixar jarvis.zip
+      <small>é o programa inteiro — 1 arquivo só</small>
+    </a>
+    <p class="sub-link">Alternativa: <a href="https://github.com/GUILHERMEFMAGA/Guilherme-Fernandes-/archive/refs/heads/arena/ffd0861e-guilherme-fernandes.zip" target="_blank" rel="noopener">baixar do GitHub</a> (se baixar por lá, entre na pasta de nome comprido que aparecer — a de dentro é o JARVIS).</p>
+    <ol class="mini">
+      <li>Clique com o <b>botão direito</b> no arquivo <b>jarvis.zip</b> → <b>Extrair tudo</b>.</li>
+      <li>No destino, escolha a <b>Área de Trabalho</b> → clicar em <b>Extrair</b>.</li>
+      <li>Confira: agora tem uma pasta chamada <b>jarvis</b> na Área de Trabalho. Se ela tiver um <b>setup.bat</b> dentro, está certa. ✔️</li>
+    </ol>
+    <div class="info">📦 Não deixe a pasta dentro de <b>Arquivos de Programas</b> nem zipada — precisa extraída, num lugar simples como a Área de Trabalho.</div>
+  </article>
+
+  <!-- ================= FASE 2 ================= -->
+  <h2 class="phase-title"><span class="badge b2">FASE 2</span> Abrir no VS Code — ainda sem código</h2>
+  <p class="phase-sub">Dois passos de abrir e clicar. Você ainda não cola nada.</p>
+
+  <article class="step" id="p5">
+    <div class="step-head">
+      <span class="num">5</span>
+      <h3>Abrir a pasta jarvis no VS Code</h3>
+      <label class="check"><input type="checkbox" data-step="5"> Já fiz ✓</label>
+    </div>
+    <ol class="mini">
+      <li>Abra o <b>VS Code</b>.</li>
+      <li>No menu de cima: <b>File → Open Folder…</b></li>
+      <li>Navegue até a <b>Área de Trabalho</b> e clique na pasta <b>jarvis</b> (a do passo 4).</li>
+      <li>Clique em <b>Select Folder</b>.</li>
+    </ol>
+    <div class="info">✔️ Você acertou quando vê a lista de arquivos do lado esquerdo: <b>main.py</b>, <b>setup.bat</b>, <b>run.bat</b>…</div>
+  </article>
+
+  <article class="step" id="p6">
+    <div class="step-head">
+      <span class="num">6</span>
+      <h3>Abrir o terminal do VS Code</h3>
+      <label class="check"><input type="checkbox" data-step="6"> Já fiz ✓</label>
+    </div>
+    <ol class="mini">
+      <li>Menu de cima: <b>Terminal → New Terminal</b> (ou aperte <kbd>Ctrl</kbd> + <kbd>`</kbd> — a tecla ao lado do P).</li>
+      <li>Uma janelinha abre lá embaixo. <b>É ali que você vai colar os códigos</b> dos próximos passos.</li>
+      <li>Se ele perguntar o perfil, escolha <b>PowerShell</b>.</li>
+    </ol>
+    <p class="hint">Pronto para os códigos? Só siga para a Fase 3 — o terminal pode ficar aberto.</p>
+  </article>
+
+  <!-- ================= FASE 3 ================= -->
+  <h2 class="phase-title"><span class="badge b3">FASE 3</span> Agora vem os códigos</h2>
+  <p class="phase-sub">Regra: <b>1 copie → 2 cole no terminal → 3 aperte Enter → 4 espere terminar.</b> Só o próximo depois disso.</p>
+
+  <article class="step" id="p7">
+    <div class="step-head">
+      <span class="num">1</span>
+      <h3>Conferir se o Python está certo</h3>
+      <label class="check"><input type="checkbox" data-step="7"> Já fiz ✓</label>
+    </div>
+    <div class="codebox">
+      <code>python --version</code>
+      <button class="copy" data-copy="python --version">Copiar</button>
+    </div>
+    <p class="after">Depois de colar, aperte <b>Enter</b>.</p>
+    <div class="okbox">✅ <b>Certo:</b> aparece <b>Python 3.11.x</b>. Marque ✓ e siga.</div>
+    <div class="warn">❌ <b>Deu outro número, "não é reconhecido", ou abriu a Loja do Windows?</b><br>
+      Fecha o VS Code <b>inteiro</b> e abre de novo (o Python só é reconhecido depois disso) e rode o comando de novo.<br>
+      Ainda falhou? Refaça o <b>passo 2</b> — não esquecendo de marcar <b>Add python.exe to PATH</b>.</div>
+  </article>
+
+  <article class="step" id="p8">
+    <div class="step-head">
+      <span class="num">2</span>
+      <h3>Instalar tudo (o passo demorado)</h3>
+      <label class="check"><input type="checkbox" data-step="8"> Já fiz ✓</label>
+    </div>
+    <div class="codebox">
+      <code>.\setup.bat</code>
+      <button class="copy" data-copy=".\setup.bat">Copiar</button>
+    </div>
+    <p class="after">Depois de colar, aperte <b>Enter</b> e… <b>não se assuste</b>.</p>
+    <ul class="mini">
+      <li>Vai aparecer <b>[1/4] Criando o ambiente virtual…</b> e depois <b>[2/4] Instalando as bibliotecas…</b></li>
+      <li>Na <b>[3/4]</b> ele baixa os modelos — <b>vários GB</b>. Pode levar de <b>10 a 20 minutos</b>.</li>
+      <li>Pode parecer parado; <b>deixe aberto</b> e espere.</li>
+      <li>No fim tem que aparecer: <b>"Pronto! De dois cliques em run.bat para abrir o JARVIS."</b></li>
+    </ul>
+    <div class="info">🔁 Se parar com erro, corrija o que a mensagem pedir e cole o comando <b>de novo</b> — o que já foi baixado não baixa outra vez.</div>
+  </article>
+
+  <article class="step" id="p9">
+    <div class="step-head">
+      <span class="num">3</span>
+      <h3>Abrir o JARVIS</h3>
+      <label class="check"><input type="checkbox" data-step="9"> Já fiz ✓</label>
+    </div>
+    <div class="codebox">
+      <code>.\run.bat</code>
+      <button class="copy" data-copy=".\run.bat">Copiar</button>
+    </div>
+    <p class="after">Aperte <b>Enter</b>.</p>
+    <ul class="mini">
+      <li>Um <b>painel escuro</b> abre (é o JARVIS).</li>
+      <li>O status fica <b>CARREGANDO</b> de <b>1 a 2 minutos</b> — normal, ele está preparando o cérebro.</li>
+      <li>Pode <b>digitar no campo de baixo</b> enquanto carrega: ele responde assim que estiver pronto.</li>
+    </ul>
+  </article>
+
+  <!-- ================= FASE 4 ================= -->
+  <h2 class="phase-title"><span class="badge b4">FASE 4</span> Hora de testar</h2>
+  <p class="phase-sub">Último passo — ver ele funcionando de verdade.</p>
+
+  <article class="step" id="p10">
+    <div class="step-head">
+      <span class="num">10</span>
+      <h3>Digitar o primeiro pedido</h3>
+      <label class="check"><input type="checkbox" data-step="10"> Já fiz ✓</label>
+    </div>
+    <p>Com o JARVIS aberto, digite no campo de baixo:</p>
+    <div class="test-phrase">abre o bloco de notas e escreve olá</div>
+    <p>Aperte <b>Enter</b> e espere uns segundos. Tem que abrir o Bloco de Notas com o "olá" escrito. 🎉</p>
+    <div class="info">🎤 <b>Sem microfone ou caixa de som?</b> Não tem problema — o modo <b>texto</b> sempre funciona.
+      Depois, se quiser voz: diga <b>"Jarvis, …"</b> numa frase só, ou use <b>F8</b> para falar.</div>
+  </article>
+
+  <div class="celebrate" id="celebrate">
+    🎉 <b>Instalação completa!</b> Todos os 10 passos marcados.<br>
+    <span style="font-size:16px;color:var(--muted)">O JARVIS é seu agora — offline, grátis e sem mensalidade.</span>
+  </div>
+
+  <!-- ================= DÚVIDAS ================= -->
+  <h2>Travou? Olha aqui primeiro</h2>
+
+  <details>
+    <summary>❌ Apareceu "não é reconhecido como um comando interno"</summary>
+    <p>Quase sempre é uma dessas duas:</p>
+    <ol>
+      <li>O <b>VS Code foi aberto antes</b> de instalar o Python → fecha o VS Code <b>tudo</b> e abre de novo.</li>
+      <li>O Python instalou <b>sem o "Add python.exe to PATH"</b> → refaça o <b>passo 2</b> por cima (pode instalar de novo por cima, é seguro).</li>
+    </ol>
+  </details>
+
+  <details>
+    <summary>🛡️ O Windows avisou que o arquivo veio da internet (SmartScreen)</summary>
+    <p>Clique em <b>Mais informações</b> → <b>Executar assim mesmo</b>. É normal com arquivos baixados.
+    Os <b>.bat</b> são texto puro: dá para abrir no Bloco de Notas e conferir que não tem nada escondido.</p>
+  </details>
+
+  <details>
+    <summary>🧠 Diz "O Ollama não está em execução"</summary>
+    <p>Abra o aplicativo <b>Ollama</b> (ícone perto do relógio, canto inferior direito) e rode o
+    <b>.\setup.bat</b> de novo. Ele precisa estar instalado (passo 3).</p>
+  </details>
+
+  <details>
+    <summary>🐢 Está muito lento ou falou de memória</summary>
+    <p>Feche outros programas pesados. Na primeira vez o modelo baixa/carga e demora — é normal.
+    Com <b>8 GB de RAM</b> ele usa o modelo menor automaticamente; pedidos comuns levam de 3 a 20 segundos.</p>
+  </details>
+
+  <details>
+    <summary>🧪 Quer conferir se a instalação toda está certa</summary>
+    <p>Cole este comando no terminal:</p>
+    <div class="codebox">
+      <code>.\run.bat --check</code>
+      <button class="copy" data-copy=".\run.bat --check">Copiar</button>
+    </div>
+    <p>Ele confere Python, bibliotecas e modelos e lista o que falta (se tudo certo, mostra tudo OK).</p>
+  </details>
+
+  <details>
+    <summary>⌨️ Outros comandos úteis</summary>
+    <div class="codebox"><code>.\run.bat --text</code><button class="copy" data-copy=".\run.bat --text">Copiar</button></div>
+    <p>Roda o JARVIS só no terminal, sem painel (digite <b>sair</b> para encerrar).</p>
+  </details>
+
+</main>
+
+<footer>
+  Guia do JARVIS · assistente de PC offline e gratuito · um passo por vez, sem culpa 💙
+</footer>
+
+<script>
+(function(){
+  var KEY = "jarvis-guia-v1";
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('input[data-step]'));
+  var fill = document.getElementById('fill');
+  var now  = document.getElementById('now');
+  var celebrate = document.getElementById('celebrate');
+  var total = boxes.length;
+
+  function load(){
+    var saved = {};
+    try{ saved = JSON.parse(localStorage.getItem(KEY) || "{}"); }catch(e){}
+    boxes.forEach(function(b){ if(saved[b.dataset.step]) b.checked = true; });
+  }
+  function save(){
+    var o = {};
+    boxes.forEach(function(b){ if(b.checked) o[b.dataset.step] = 1; });
+    try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){}
+  }
+  function render(){
+    var n = boxes.filter(function(b){ return b.checked; }).length;
+    fill.style.width = Math.round(n/total*100) + "%";
+    var firstOpen = boxes.find(function(b){ return !b.checked; });
+    now.textContent = firstOpen ? (+firstOpen.dataset.step) : total;
+    boxes.forEach(function(b){
+      b.closest('.step').classList.toggle('done', b.checked);
+    });
+    celebrate.classList.toggle('show', n === total);
+  }
+
+  boxes.forEach(function(b){
+    b.addEventListener('change', function(){ save(); render(); });
+  });
+
+  document.getElementById('btnNext').addEventListener('click', function(){
+    var next = boxes.find(function(b){ return !b.checked; });
+    var target = next ? next.closest('.step') : document.getElementById('celebrate');
+    target.scrollIntoView({behavior:'smooth', block:'center'});
+    target.classList.add('flash');
+    setTimeout(function(){ target.classList.remove('flash'); }, 1600);
+  });
+
+  document.getElementById('btnReset').addEventListener('click', function(){
+    if(!confirm('Apagar todas as marcações e começar de novo?')) return;
+    boxes.forEach(function(b){ b.checked = false; });
+    save(); render();
+    window.scrollTo({top:0, behavior:'smooth'});
+  });
+
+  // copiar
+  document.addEventListener('click', function(e){
+    var btn = e.target.closest('.copy');
+    if(!btn) return;
+    var text = btn.dataset.copy;
+    function ok(){
+      var old = btn.textContent;
+      btn.textContent = 'COPIADO ✓';
+      btn.classList.add('ok');
+      setTimeout(function(){ btn.textContent = old; btn.classList.remove('ok'); }, 1300);
+    }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(ok, fallback);
+    } else { fallback(); }
+    function fallback(){
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position='fixed'; ta.style.opacity='0';
+      document.body.appendChild(ta); ta.select();
+      try{ document.execCommand('copy'); ok(); }catch(err){}
+      document.body.removeChild(ta);
+    }
+  });
+
+  load(); render();
+})();
+</script>
+</body>
+</html>
